@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
 from app.db.dependencies import get_db
-from app.exceptions.category import (
+from app.exceptions.categories import (
     CategoryAlreadyExistsException,
     CategoryNotFoundException,
 )

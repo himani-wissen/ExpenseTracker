@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+from app.models.transaction import Transaction
 import uuid
 
 from sqlalchemy import Enum, ForeignKey, String
@@ -39,7 +39,9 @@ class Category(Base, BaseModelMixin, TimestampMixin):
         ),
         nullable=False,
     )
-
+    transactions: Mapped[list["Transaction"]] = relationship(
+        back_populates="category",
+    )
     user: Mapped["User"] = relationship(
         back_populates="categories",
     )

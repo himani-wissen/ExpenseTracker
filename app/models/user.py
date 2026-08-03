@@ -1,3 +1,4 @@
+from app.models.transaction import Transaction
 from uuid import UUID as PyUUID, uuid4
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
@@ -35,7 +36,10 @@ class User(Base, BaseModelMixin, TimestampMixin):
         nullable=False,
         index=True,
     )
-
+    transactions: Mapped[list["Transaction"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
     password_hash: Mapped[str] = mapped_column(
         String(255),
         nullable=False,

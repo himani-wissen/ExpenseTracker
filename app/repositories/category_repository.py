@@ -9,15 +9,12 @@ class CategoryRepository:
         self.db = db
 
     def create(self, category: Category):
-
         self.db.add(category)
         self.db.commit()
         self.db.refresh(category)
-
         return category
 
     def get_all(self, user_id: int):
-
         return (
             self.db.query(Category)
             .filter(Category.user_id == user_id)
@@ -26,29 +23,33 @@ class CategoryRepository:
         )
 
     def get_by_uuid(self, uuid):
-
         return (
             self.db.query(Category)
             .filter(Category.uuid == uuid)
             .first()
         )
 
-    def get_by_name(self, user_id: int, name: str):
-
+    def get_by_name(
+        self,
+        user_id: int,
+        name: str,
+        category_type: str,
+    ):
         return (
             self.db.query(Category)
             .filter(
                 Category.user_id == user_id,
                 Category.name == name,
+                Category.type == category_type,
             )
             .first()
         )
 
-    def update(self):
-
+    def update(self, category: Category):
         self.db.commit()
+        self.db.refresh(category)
+        return category
 
     def delete(self, category: Category):
-
         self.db.delete(category)
         self.db.commit()

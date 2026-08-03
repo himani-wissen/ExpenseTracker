@@ -1,4 +1,4 @@
-from app.exceptions.category import (
+from app.exceptions.categories import (
     CategoryAlreadyExistsException,
     CategoryNotFoundException,
 )
@@ -19,9 +19,12 @@ class CategoryService:
         current_user: User,
     ):
 
+        name = data.name.strip().title()
+
         existing = self.repository.get_by_name(
             current_user.id,
-            data.name,
+            name,
+            data.type.value,
         )
 
         if existing:
@@ -31,14 +34,13 @@ class CategoryService:
 
         category = Category(
             user_id=current_user.id,
-            name=data.name,
+            name=name,
             type=data.type.value,
         )
 
         return self.repository.create(category)
 
     def get_categories(self, current_user: User):
-
         return self.repository.get_all(current_user.id)
 
     def get_category(
@@ -53,7 +55,9 @@ class CategoryService:
             not category
             or category.user_id != current_user.id
         ):
-            raise CategoryNotFoundException()
+            raise CategoryNotFoundException(
+                "Category not found."
+            )
 
         return category
 
@@ -69,20 +73,23 @@ class CategoryService:
             current_user,
         )
 
+        name = data.name.strip().title()
+
         duplicate = self.repository.get_by_name(
             current_user.id,
-            data.name,
+            name,
+            data.type.value,
         )
 
         if duplicate and duplicate.id != category.id:
-            raise CategoryAlreadyExistsException()
+            raise CategoryAlreadyExistsException(
+                "Category already exists."
+            )
 
-        category.name = data.name
+        category.name = name
         category.type = data.type.value
 
-        self.repository.update()
-
-        return category
+        return self.repository.update(category)
 
     def delete_category(
         self,
