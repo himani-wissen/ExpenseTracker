@@ -54,3 +54,16 @@ class Transaction(Base, BaseModelMixin, TimestampMixin):
     category: Mapped["Category"] = relationship(
         back_populates="transactions",
     )
+@property
+def category_uuid(self):
+    return self.category.uuid
+
+
+@property
+def category_name(self):
+    return self.category.name
+
+
+@property
+def category_type(self):
+    return self.category.type

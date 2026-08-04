@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-
+from uuid import UUID
 from app.models.category import Category
 
 
@@ -7,6 +7,17 @@ class CategoryRepository:
 
     def __init__(self, db: Session):
         self.db = db
+
+    def get_by_uuid(
+        self,
+        uuid: UUID,
+):
+
+        return (
+            self.db.query(Category)
+            .filter(Category.uuid == uuid)
+            .first()
+        )
 
     def create(self, category: Category):
         self.db.add(category)

@@ -45,3 +45,6 @@ class Category(Base, BaseModelMixin, TimestampMixin):
     user: Mapped["User"] = relationship(
         back_populates="categories",
     )
+@property
+def category_uuid(self):
+    return self.uuid
