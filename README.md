@@ -9,19 +9,20 @@ A production-oriented FastAPI backend for tracking income and expenses.
 - SQLAlchemy 2.0
 - Alembic migrations
 - JWT Authentication (python-jose)
-- Stuctured logging (structlog + JSON)
+- Structured logging (structlog + JSON)
 - Docker / docker-compose
 
 ## Features
 
 - User registration & login (bcrypt password hashing, JWT access tokens)
-- JWT validation with configurable `leeway`, `issuer`, and `audience`
+- JWT validation with configurable `issuer` and `audience`
 - Category management (INCOME / EXPENSE) with per-user unique constraint
 - Transaction CRUD with filtering, sorting, and **pagination**
 - Case-insensitive email lookups
 - Global exception handling (consistent error responses, DB constraint mapping)
 - Request ID + structured request/response logging middleware
-- Health endpoints: `/health/live` and `/health/ready`
+- Health endpoints: `/health/live`, `/health/ready`, and `/health`
+- Built-in frontend UI served from the API
 - Production-ready connection pooling
 
 ## Requirements
@@ -62,6 +63,22 @@ docker compose up --build
 pytest
 ```
 
+## UI entry point
+
+Open the browser at http://127.0.0.1:8000/ to use the lightweight frontend.
+
+## Environment-backed settings
+
+Set SMTP and database values in the `.env` file before running the API or scheduler job.
+
+## Database migration governance
+
+Use Alembic against the same `DATABASE_URL` configured in `.env`:
+
+```bash
+alembic upgrade head
+```
+
 ## Environment Variables
 
 See `.env.example` for the full list. Key ones:
@@ -76,4 +93,9 @@ See `.env.example` for the full list. Key ones:
 | `JWT_ISSUER` / `JWT_AUDIENCE` | Optional JWT claims |
 | `CORS_ORIGINS` | Allowed CORS origins (JSON list) |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Connection pool settings |
-</content>
+| `SMTP_HOST` | SMTP server host |
+| `SMTP_PORT` | SMTP server port |
+| `SMTP_USERNAME` | SMTP username |
+| `SMTP_PASSWORD` | SMTP password |
+| `SMTP_SENDER` | From address for email notifications |
+| `REPORT_OUTPUT_DIR` | Directory for generated reports |

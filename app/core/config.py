@@ -8,12 +8,13 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
     ENVIRONMENT: str = "development"
+    APP_ENV: str = "development"
 
     # --- Database ---
-    DATABASE_URL: str
+    DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/expense_tracker"
 
     # --- Auth ---
-    SECRET_KEY: str = Field(min_length=32)
+    SECRET_KEY: str = Field(default="development-secret-key", min_length=32)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     JWT_LEEWAY_SECONDS: int = 30
@@ -30,8 +31,19 @@ class Settings(BaseSettings):
     DB_POOL_TIMEOUT: int = 30
     DB_POOL_RECYCLE: int = 1800
 
+    SMTP_HOST: str = "localhost"
+    SMTP_PORT: int = 25
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_SENDER: str = "noreply@expense-tracker.local"
+    SMTP_USE_TLS: bool = False
+    SMTP_USE_SSL: bool = False
+
+    REPORT_OUTPUT_DIR: str = "./reports"
+
     model_config = SettingsConfigDict(
         env_file=".env",
+        env_file_encoding="utf-8",
         extra="ignore",
         env_prefix="",
     )
