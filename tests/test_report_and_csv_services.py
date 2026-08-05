@@ -59,4 +59,5 @@ def test_generate_csv_report_writes_rows(tmp_path: Path):
     assert "metric,value" in rows
     assert "period,weekly" in rows
     assert "total_income,20.00" in rows
-    assert "category,Food" in rows
+    assert "category,total" in rows
+    assert "Food,10.00" in rows

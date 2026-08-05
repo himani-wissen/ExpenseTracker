@@ -26,8 +26,8 @@ def test_live_db_route_smoke() -> None:
 
     login_response = client.post(
         "/auth/login",
-        json={
-            "email": unique_email,
+        data={
+            "username": unique_email,
             "password": "StrongPass123!",
         },
     )
