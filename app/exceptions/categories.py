@@ -1,8 +1,7 @@
-class CategoryAlreadyExistsException(Exception):
-    """Raised when a category with the same name already exists."""
-    pass
-
-
-class CategoryNotFoundException(Exception):
-    """Raised when a category does not exist."""
-    pass
+# Backwards-compatibility re-exports.
+# New code should import exceptions from app.exceptions directly.
+from app.exceptions import (  # noqa: F401
+    CategoryAlreadyExistsException,
+    CategoryInUseException,
+    CategoryNotFoundException,
+)

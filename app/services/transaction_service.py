@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from app.exceptions.transactions import (
+from app.exceptions import (
     InvalidCategoryException,
     TransactionNotFoundException,
 )
@@ -21,21 +21,27 @@ class TransactionService:
         self.transaction_repository = TransactionRepository(db)
         self.category_repository = CategoryRepository(db)
 
-    def create_transaction(
-        self,
-        data: TransactionCreate,
-        current_user: User,
-    ):
-
-        category = self.category_repository.get_by_uuid(
-            data.category_uuid
-        )
+    def _resolve_category(self, category_uuid, current_user: User):
+        category = self.category_repository.get_by_uuid(category_uuid)
 
         if (
             not category
             or category.user_id != current_user.id
         ):
             raise InvalidCategoryException()
+
+        return category
+
+    def create_transaction(
+        self,
+        data: TransactionCreate,
+        current_user: User,
+    ):
+
+        category = self._resolve_category(
+            data.category_uuid,
+            current_user,
+        )
 
         transaction = Transaction(
             user_id=current_user.id,
@@ -58,28 +64,36 @@ class TransactionService:
         category_id = None
 
         if filters.category_uuid:
-
-            category = self.category_repository.get_by_uuid(
-                filters.category_uuid
+            category = self._resolve_category(
+                filters.category_uuid,
+                current_user,
             )
-
-            if (
-                not category
-                or category.user_id != current_user.id
-            ):
-                raise InvalidCategoryException()
-
             category_id = category.id
 
-        return self.transaction_repository.get_all(
+        filter_kwargs = dict(
             user_id=current_user.id,
             category_id=category_id,
             start_date=filters.start_date,
             end_date=filters.end_date,
             min_amount=filters.min_amount,
             max_amount=filters.max_amount,
-            sort=filters.sort.value,
         )
+
+        total = self.transaction_repository.count(**filter_kwargs)
+
+        items = self.transaction_repository.get_all(
+            sort=filters.sort.value,
+            limit=filters.limit,
+            offset=filters.offset,
+            **filter_kwargs,
+        )
+
+        return {
+            "items": items,
+            "total": total,
+            "limit": filters.limit,
+            "offset": filters.offset,
+        }
 
     def get_transaction(
         self,
@@ -111,20 +125,21 @@ class TransactionService:
             current_user,
         )
 
-        category = self.category_repository.get_by_uuid(
-            data.category_uuid
-        )
+        if data.category_uuid is not None:
+            category = self._resolve_category(
+                data.category_uuid,
+                current_user,
+            )
+            transaction.category_id = category.id
 
-        if (
-            not category
-            or category.user_id != current_user.id
-        ):
-            raise InvalidCategoryException()
+        if data.amount is not None:
+            transaction.amount = data.amount
 
-        transaction.category_id = category.id
-        transaction.amount = data.amount
-        transaction.description = data.description
-        transaction.transaction_date = data.transaction_date
+        if data.description is not None:
+            transaction.description = data.description
+
+        if data.transaction_date is not None:
+            transaction.transaction_date = data.transaction_date
 
         self.transaction_repository.update()
 

@@ -15,7 +15,7 @@ class SortOrder(str, Enum):
 
 class TransactionCreate(BaseModel):
     category_uuid: UUID
-    amount: Decimal = Field(gt=0)
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     description: str | None = Field(
         default=None,
         max_length=255,
@@ -24,13 +24,13 @@ class TransactionCreate(BaseModel):
 
 
 class TransactionUpdate(BaseModel):
-    category_uuid: UUID
-    amount: Decimal = Field(gt=0)
+    category_uuid: UUID | None = None
+    amount: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     description: str | None = Field(
         default=None,
         max_length=255,
     )
-    transaction_date: date
+    transaction_date: date | None = None
 
 
 class TransactionResponse(BaseModel):
@@ -59,3 +59,13 @@ class TransactionFilter(BaseModel):
     max_amount: Decimal | None = None
 
     sort: SortOrder = SortOrder.newest
+
+    limit: int = Field(default=50, ge=1, le=500)
+    offset: int = Field(default=0, ge=0)
+
+
+class TransactionListResponse(BaseModel):
+    items: list[TransactionResponse]
+    total: int
+    limit: int
+    offset: int

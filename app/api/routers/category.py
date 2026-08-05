@@ -1,14 +1,10 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
 from app.db.dependencies import get_db
-from app.exceptions.categories import (
-    CategoryAlreadyExistsException,
-    CategoryNotFoundException,
-)
 from app.models.user import User
 from app.schemas.category import (
     CategoryCreate,
@@ -33,20 +29,10 @@ def create_category(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    service = CategoryService(db)
-
-    try:
-        return service.create_category(
-            category,
-            current_user,
-        )
-
-    except CategoryAlreadyExistsException as exc:
-        raise HTTPException(
-            status_code=409,
-            detail=str(exc),
-        )
+    return CategoryService(db).create_category(
+        category,
+        current_user,
+    )
 
 
 @router.get(
@@ -57,10 +43,7 @@ def get_categories(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    return CategoryService(db).get_categories(
-        current_user
-    )
+    return CategoryService(db).get_categories(current_user)
 
 
 @router.get(
@@ -72,18 +55,10 @@ def get_category(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    try:
-        return CategoryService(db).get_category(
-            uuid,
-            current_user,
-        )
-
-    except CategoryNotFoundException:
-        raise HTTPException(
-            status_code=404,
-            detail="Category not found",
-        )
+    return CategoryService(db).get_category(
+        uuid,
+        current_user,
+    )
 
 
 @router.put(
@@ -96,25 +71,11 @@ def update_category(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    try:
-        return CategoryService(db).update_category(
-            uuid,
-            category,
-            current_user,
-        )
-
-    except CategoryAlreadyExistsException:
-        raise HTTPException(
-            status_code=409,
-            detail="Category already exists",
-        )
-
-    except CategoryNotFoundException:
-        raise HTTPException(
-            status_code=404,
-            detail="Category not found",
-        )
+    return CategoryService(db).update_category(
+        uuid,
+        category,
+        current_user,
+    )
 
 
 @router.delete(
@@ -126,15 +87,7 @@ def delete_category(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    try:
-        CategoryService(db).delete_category(
-            uuid,
-            current_user,
-        )
-
-    except CategoryNotFoundException:
-        raise HTTPException(
-            status_code=404,
-            detail="Category not found",
-        )
+    CategoryService(db).delete_category(
+        uuid,
+        current_user,
+    )

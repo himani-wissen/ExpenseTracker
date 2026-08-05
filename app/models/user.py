@@ -1,16 +1,19 @@
-from app.models.transaction import Transaction
+from __future__ import annotations
+
 from uuid import UUID as PyUUID, uuid4
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from sqlalchemy import Boolean, String
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.db.base_model import BaseModelMixin, TimestampMixin
 
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from app.models.category import Category
+    from app.models.transaction import Transaction
 class User(Base, BaseModelMixin, TimestampMixin):
     __tablename__ = "users"
 
@@ -26,20 +29,14 @@ class User(Base, BaseModelMixin, TimestampMixin):
         String(100),
         nullable=False,
     )
-    categories: Mapped[list["Category"]] = relationship(
-    back_populates="user",
-    cascade="all, delete-orphan",
-)
+
     email: Mapped[str] = mapped_column(
         String(255),
         unique=True,
         nullable=False,
         index=True,
     )
-    transactions: Mapped[list["Transaction"]] = relationship(
-        back_populates="user",
-        cascade="all, delete-orphan",
-    )
+
     password_hash: Mapped[str] = mapped_column(
         String(255),
         nullable=False,
@@ -49,4 +46,14 @@ class User(Base, BaseModelMixin, TimestampMixin):
         Boolean,
         default=True,
         nullable=False,
+    )
+
+    categories: Mapped[list["Category"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    transactions: Mapped[list["Transaction"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )

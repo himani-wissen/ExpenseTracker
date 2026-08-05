@@ -24,13 +24,21 @@ def create_access_token(subject: str) -> str:
         minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
     )
 
+    now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
         "exp": expire,
+        "iat": now,
     }
+
+    if settings.JWT_ISSUER:
+        payload["iss"] = settings.JWT_ISSUER
+    if settings.JWT_AUDIENCE:
+        payload["aud"] = settings.JWT_AUDIENCE
 
     return jwt.encode(
         payload,
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )
+

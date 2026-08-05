@@ -1,12 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.db.dependencies import get_db
-from app.exceptions.auth import (
-    InvalidCredentialsException,
-    UserAlreadyExistsException,
-)
-from app.schemas.auth import LoginRequest, TokenResponse
+from app.schemas.auth import TokenResponse
 from app.schemas.user import UserCreate, UserResponse
 from app.services.auth_service import AuthService
 
@@ -22,17 +19,7 @@ def register(
     user: UserCreate,
     db: Session = Depends(get_db),
 ):
-
-    service = AuthService(db)
-
-    try:
-        return service.register(user)
-
-    except UserAlreadyExistsException as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        )
+    return AuthService(db).register(user)
 
 
 @router.post(
@@ -40,20 +27,10 @@ def register(
     response_model=TokenResponse,
 )
 def login(
-    request: LoginRequest,
+    form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
-
-    service = AuthService(db)
-
-    try:
-        return service.login(
-            request.email,
-            request.password,
-        )
-
-    except InvalidCredentialsException as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(exc),
-        )
+    return AuthService(db).login(
+        form_data.username,
+        form_data.password,
+    )

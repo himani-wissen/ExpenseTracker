@@ -1,5 +1,8 @@
-from app.exceptions.categories import (
+from sqlalchemy.exc import IntegrityError
+
+from app.exceptions import (
     CategoryAlreadyExistsException,
+    CategoryInUseException,
     CategoryNotFoundException,
 )
 from app.models.category import Category
@@ -38,7 +41,12 @@ class CategoryService:
             type=data.type.value,
         )
 
-        return self.repository.create(category)
+        try:
+            return self.repository.create(category)
+        except IntegrityError:
+            raise CategoryAlreadyExistsException(
+                "Category already exists."
+            )
 
     def get_categories(self, current_user: User):
         return self.repository.get_all(current_user.id)
@@ -89,7 +97,12 @@ class CategoryService:
         category.name = name
         category.type = data.type.value
 
-        return self.repository.update(category)
+        try:
+            return self.repository.update(category)
+        except IntegrityError:
+            raise CategoryAlreadyExistsException(
+                "Category already exists."
+            )
 
     def delete_category(
         self,
@@ -102,4 +115,7 @@ class CategoryService:
             current_user,
         )
 
-        self.repository.delete(category)
+        try:
+            self.repository.delete(category)
+        except IntegrityError:
+            raise CategoryInUseException()

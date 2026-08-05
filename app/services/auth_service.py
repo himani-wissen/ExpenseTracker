@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import (
@@ -5,9 +6,10 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.exceptions.auth import (
+from app.exceptions import (
     InvalidCredentialsException,
     UserAlreadyExistsException,
+    UserInactiveException,
 )
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
@@ -29,12 +31,17 @@ class AuthService:
             )
 
         user = User(
-            full_name=user_data.full_name,
-            email=user_data.email,
+            full_name=user_data.full_name.strip(),
+            email=user_data.email.lower(),
             password_hash=hash_password(user_data.password),
         )
 
-        return self.user_repository.create(user)
+        try:
+            return self.user_repository.create(user)
+        except IntegrityError:
+            raise UserAlreadyExistsException(
+                "Email is already registered."
+            )
 
     def login(self, email: str, password: str):
 
@@ -49,6 +56,9 @@ class AuthService:
             raise InvalidCredentialsException(
                 "Invalid email or password."
             )
+
+        if not user.is_active:
+            raise UserInactiveException()
 
         token = create_access_token(str(user.uuid))
 

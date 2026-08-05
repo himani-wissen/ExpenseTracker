@@ -1,22 +1,27 @@
 from __future__ import annotations
 
-import uuid
+import uuid as uuid_lib
 from datetime import date
+from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Numeric, String, Date
+from sqlalchemy import Date, ForeignKey, Index, Numeric, String
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.db.base_model import BaseModelMixin, TimestampMixin
 
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from app.models.category import Category
+    from app.models.user import User
 class Transaction(Base, BaseModelMixin, TimestampMixin):
     __tablename__ = "transactions"
 
-    uuid: Mapped[uuid.UUID] = mapped_column(
+    uuid: Mapped[uuid_lib.UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        default=uuid.uuid4,
+        default=uuid_lib.uuid4,
         unique=True,
         nullable=False,
         index=True,
@@ -25,14 +30,16 @@ class Transaction(Base, BaseModelMixin, TimestampMixin):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
 
     category_id: Mapped[int] = mapped_column(
         ForeignKey("categories.id", ondelete="RESTRICT"),
         nullable=False,
+        index=True,
     )
 
-    amount: Mapped[float] = mapped_column(
+    amount: Mapped[Decimal] = mapped_column(
         Numeric(12, 2),
         nullable=False,
     )
@@ -45,6 +52,16 @@ class Transaction(Base, BaseModelMixin, TimestampMixin):
     transaction_date: Mapped[date] = mapped_column(
         Date,
         nullable=False,
+        index=True,
+    )
+
+    __table_args__ = (
+        # Composite index for common filtered/sorted queries
+        Index(
+            "ix_transactions_user_date",
+            "user_id",
+            "transaction_date",
+        ),
     )
 
     user: Mapped["User"] = relationship(
@@ -54,16 +71,15 @@ class Transaction(Base, BaseModelMixin, TimestampMixin):
     category: Mapped["Category"] = relationship(
         back_populates="transactions",
     )
-@property
-def category_uuid(self):
-    return self.category.uuid
 
+    @property
+    def category_uuid(self):
+        return self.category.uuid
 
-@property
-def category_name(self):
-    return self.category.name
+    @property
+    def category_name(self):
+        return self.category.name
 
-
-@property
-def category_type(self):
-    return self.category.type
+    @property
+    def category_type(self):
+        return self.category.type

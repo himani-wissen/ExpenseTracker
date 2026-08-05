@@ -1,16 +1,3 @@
-from collections.abc import Generator
-
-from sqlalchemy.orm import Session
-
-from app.db.session import SessionLocal
-
-
-def get_db() -> Generator[Session, None, None]:
-
-    db = SessionLocal()
-
-    try:
-        yield db
-
-    finally:
-        db.close()
+# Re-export from the canonical location to avoid duplicate definitions.
+# Kept for backwards compatibility; new code should import from app.db.dependencies.
+from app.db.dependencies import get_db  # noqa: F401

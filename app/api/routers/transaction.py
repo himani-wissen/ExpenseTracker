@@ -1,19 +1,17 @@
+from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
 from app.db.dependencies import get_db
-from app.exceptions.transactions import (
-    InvalidCategoryException,
-    TransactionNotFoundException,
-)
 from app.models.user import User
 from app.schemas.transaction import (
     SortOrder,
     TransactionCreate,
     TransactionFilter,
+    TransactionListResponse,
     TransactionResponse,
     TransactionUpdate,
 )
@@ -35,31 +33,25 @@ def create_transaction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    try:
-        return TransactionService(db).create_transaction(
-            transaction,
-            current_user,
-        )
-
-    except InvalidCategoryException:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid category",
-        )
+    return TransactionService(db).create_transaction(
+        transaction,
+        current_user,
+    )
 
 
 @router.get(
     "",
-    response_model=list[TransactionResponse],
+    response_model=TransactionListResponse,
 )
 def get_transactions(
     category_uuid: UUID | None = None,
-    start_date: str | None = None,
-    end_date: str | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
     min_amount: float | None = Query(None, ge=0),
     max_amount: float | None = Query(None, ge=0),
     sort: SortOrder = SortOrder.newest,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -71,19 +63,14 @@ def get_transactions(
         min_amount=min_amount,
         max_amount=max_amount,
         sort=sort,
+        limit=limit,
+        offset=offset,
     )
 
-    try:
-        return TransactionService(db).get_transactions(
-            filters,
-            current_user,
-        )
-
-    except InvalidCategoryException:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid category",
-        )
+    return TransactionService(db).get_transactions(
+        filters,
+        current_user,
+    )
 
 
 @router.get(
@@ -95,18 +82,10 @@ def get_transaction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    try:
-        return TransactionService(db).get_transaction(
-            uuid,
-            current_user,
-        )
-
-    except TransactionNotFoundException:
-        raise HTTPException(
-            status_code=404,
-            detail="Transaction not found",
-        )
+    return TransactionService(db).get_transaction(
+        uuid,
+        current_user,
+    )
 
 
 @router.put(
@@ -119,25 +98,11 @@ def update_transaction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    try:
-        return TransactionService(db).update_transaction(
-            uuid,
-            transaction,
-            current_user,
-        )
-
-    except TransactionNotFoundException:
-        raise HTTPException(
-            status_code=404,
-            detail="Transaction not found",
-        )
-
-    except InvalidCategoryException:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid category",
-        )
+    return TransactionService(db).update_transaction(
+        uuid,
+        transaction,
+        current_user,
+    )
 
 
 @router.delete(
@@ -149,15 +114,7 @@ def delete_transaction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    try:
-        TransactionService(db).delete_transaction(
-            uuid,
-            current_user,
-        )
-
-    except TransactionNotFoundException:
-        raise HTTPException(
-            status_code=404,
-            detail="Transaction not found",
-        )
+    TransactionService(db).delete_transaction(
+        uuid,
+        current_user,
+    )

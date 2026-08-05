@@ -1,8 +1,7 @@
-class UserAlreadyExistsException(Exception):
-    """Raised when a user with the given email already exists."""
-    pass
-
-
-class InvalidCredentialsException(Exception):
-    """Raised when login credentials are invalid."""
-    pass
+# Backwards-compatibility re-exports.
+# New code should import exceptions from app.exceptions directly.
+from app.exceptions import (  # noqa: F401
+    InvalidCredentialsException,
+    UserAlreadyExistsException,
+    UserInactiveException,
+)

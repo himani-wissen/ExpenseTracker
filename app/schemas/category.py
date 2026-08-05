@@ -23,5 +23,8 @@ class CategoryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     uuid: UUID
-    name: str
+    name: str = Field(
+        min_length=2,
+        max_length=100,
+    )
     type: CategoryType

@@ -20,6 +20,7 @@ def get_current_user(
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid authentication credentials.",
+        headers={"WWW-Authenticate": "Bearer"},
     )
 
     try:
@@ -27,6 +28,9 @@ def get_current_user(
             token,
             settings.SECRET_KEY,
             algorithms=[settings.ALGORITHM],
+            options={"verify_aud": settings.JWT_AUDIENCE is not None},
+            audience=settings.JWT_AUDIENCE,
+            issuer=settings.JWT_ISSUER,
         )
 
         user_uuid = payload.get("sub")
@@ -37,13 +41,24 @@ def get_current_user(
     except JWTError:
         raise credentials_exception
 
+    try:
+        user_uuid_parsed = UUID(user_uuid)
+    except (ValueError, AttributeError):
+        raise credentials_exception
+
     user = (
         db.query(User)
-        .filter(User.uuid == UUID(user_uuid))
+        .filter(User.uuid == user_uuid_parsed)
         .first()
     )
 
     if user is None:
         raise credentials_exception
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is inactive.",
+        )
 
     return user
