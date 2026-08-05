@@ -65,4 +65,6 @@ class AuthService:
         return {
             "access_token": token,
             "token_type": "bearer",
+            "email": user.email,
+            "full_name": user.full_name,
         }

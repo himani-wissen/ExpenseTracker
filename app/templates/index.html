@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DeepNav Expense Tracker</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="tracker-app">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Deep Navy · Mint Green · Coral</p>
+          <h1>Expense Tracker</h1>
+          <p class="lead">Log expenses and income with fast interactive controls, responsive charts, and browser persistence.</p>
+        </div>
+        <div class="hero-actions">
+          <div class="user-badge hidden" id="user-badge">Welcome, <span id="user-name"></span></div>
+          <button id="btn-clear-all" class="ghost hidden">Clear all saved data</button>
+          <button id="btn-logout" class="ghost hidden">Log out</button>
+        </div>
+      </header>
+
+      <div class="auth-panel" id="auth-panel">
+        <div class="auth-card">
+          <div class="auth-tabs">
+            <button type="button" class="auth-tab active" data-view="login">Log in</button>
+            <button type="button" class="auth-tab" data-view="register">Register</button>
+          </div>
+
+          <div class="auth-view" id="auth-view-login">
+            <h2>Sign in to your account</h2>
+            <p>Use your registered email to unlock your personal expense dashboard.</p>
+            <form id="login-form" class="auth-form">
+              <label>
+                Email address
+                <input type="email" id="login-email" placeholder="you@example.com" required />
+              </label>
+              <label>
+                Password
+                <input type="password" id="login-password" placeholder="Enter your password" required />
+              </label>
+              <div class="auth-message" id="auth-message"></div>
+              <div class="auth-actions">
+                <button type="submit" class="primary">Login</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="auth-view hidden" id="auth-view-register">
+            <h2>Create a new account</h2>
+            <p>Register once and keep your expense entries separated by user.</p>
+            <form id="register-form" class="auth-form">
+              <label>
+                Full name
+                <input type="text" id="register-name" placeholder="Your name" required />
+              </label>
+              <label>
+                Email address
+                <input type="email" id="register-email" placeholder="you@example.com" required />
+              </label>
+              <label>
+                Password
+                <input type="password" id="register-password" placeholder="Create a password" required />
+              </label>
+              <div class="auth-actions">
+                <button type="submit" class="primary">Register</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <main class="layout hidden">
+        <section class="panel panel-main">
+          <div class="cards-grid">
+            <article class="metric-card">
+              <span>Total Monthly Income</span>
+              <strong id="metric-income">$0.00</strong>
+            </article>
+            <article class="metric-card">
+              <span>Total Expenses</span>
+              <strong id="metric-expenses">$0.00</strong>
+            </article>
+            <article class="metric-card balance-card">
+              <span>Remaining Balance</span>
+              <strong id="metric-balance">$0.00</strong>
+            </article>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-header">
+              <div>
+                <h2>Log a Transaction</h2>
+                <p>Add income or expense entries with category, date, and note.</p>
+              </div>
+            </div>
+
+            <form id="transaction-form" class="transaction-form">
+              <div class="toggle-row">
+                <label class="toggle">
+                  <input type="checkbox" id="type-toggle" checked />
+                  <span class="toggle-track"></span>
+                  <span class="toggle-label">Expense</span>
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label>
+                  Transaction name
+                  <input type="text" id="field-name" placeholder="Coffee, Salary, Groceries" required />
+                </label>
+                <label>
+                  Amount
+                  <input type="number" id="field-amount" step="0.01" placeholder="0.00" required />
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label>
+                  Date
+                  <input type="date" id="field-date" required />
+                </label>
+                <label>
+                  Category
+                  <select id="field-category"></select>
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="full-width">
+                  Add new category
+                  <div class="category-row">
+                    <input type="text" id="field-category-text" placeholder="Add a new category" />
+                    <button id="btn-add-category" class="secondary" type="button">Add</button>
+                  </div>
+                </label>
+              </div>
+
+              <div class="category-management">
+                <div class="category-management-header">Manage categories</div>
+                <div class="category-list" id="category-list"></div>
+              </div>
+
+              <label class="full-width">
+                Note (optional)
+                <textarea id="field-note" placeholder="Add a note or memo"></textarea>
+              </label>
+
+              <button type="submit" class="primary">Save Transaction</button>
+            </form>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-header space-between">
+              <div>
+                <h2>Transaction Feed</h2>
+                <p>Search, filter, and delete entries instantly.</p>
+              </div>
+              <div class="filter-group">
+                <input type="search" id="search-input" placeholder="Search transactions" />
+                <select id="filter-category">
+                  <option value="All">All categories</option>
+                </select>
+              </div>
+            </div>
+            <div class="transaction-list" id="transaction-list"></div>
+            <div class="empty-state hidden" id="empty-state">
+              <div class="empty-icon">💡</div>
+              <p>No transactions yet. Add your first entry to see instant analytics.</p>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel panel-side">
+          <div class="chart-card">
+            <div class="section-title">
+              <h3>Expense Breakdown</h3>
+              <span>Category distribution</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="donut-chart" width="320" height="320"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="section-title">
+              <h3>Income vs Expenses</h3>
+              <span>Current month</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="bar-chart" width="320" height="240"></canvas>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
