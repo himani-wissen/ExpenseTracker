@@ -7,6 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from app.core.config import settings
+from app.core.logging import logger
 from app.db.session import SessionLocal
 from app.models.transaction import Transaction
 from app.services.csv_service import generate_csv_report
@@ -15,21 +16,37 @@ from app.services.report_service import build_report
 
 
 class SchedulerService:
-    """Small APScheduler wrapper used for report automation prototypes."""
+    """APScheduler wrapper used to automate report generation in the background.
+
+    The scheduler is started/shutdown as part of the FastAPI application
+    lifespan so jobs run automatically without manual intervention.
+    """
 
     def __init__(self) -> None:
         self.scheduler = BackgroundScheduler()
 
+    @property
+    def running(self) -> bool:
+        return self.scheduler.running
+
     def start(self) -> None:
         if not self.scheduler.running:
             self.scheduler.start()
+            logger.info(
+                "scheduler_started",
+                jobs=len(self.scheduler.get_jobs()),
+            )
 
     def shutdown(self) -> None:
         if self.scheduler.running:
             self.scheduler.shutdown()
+            logger.info("scheduler_shutdown")
 
     def add_job(self, func, *, trigger, **kwargs):
         return self.scheduler.add_job(func, trigger=trigger, **kwargs)
+
+    def get_jobs(self):
+        return self.scheduler.get_jobs()
 
     def schedule_report_job(
         self,
@@ -37,12 +54,22 @@ class SchedulerService:
         cron_schedule: str,
         recipients: list[str],
         user_id: int,
+        period: str = "weekly",
         smtp_host: str | None = None,
         smtp_port: int | None = None,
         sender: str | None = None,
         output_dir: str | Path | None = None,
     ):
-        """Schedule a weekly report job that writes a CSV and sends it by email."""
+        """Schedule a recurring report job that writes a CSV and emails it.
+
+        Args:
+            cron_schedule: A 5-field cron expression (e.g. ``"0 8 * * mon"``).
+            recipients: List of email addresses to send the report to.
+            user_id: The user whose transactions are summarized.
+            period: ``"weekly"`` or ``"monthly"`` — used for the report label.
+            smtp_host / smtp_port / sender: Optional SMTP overrides.
+            output_dir: Where generated CSV files are written.
+        """
         if output_dir is None:
             output_dir = Path(settings.REPORT_OUTPUT_DIR)
         else:
@@ -52,33 +79,50 @@ class SchedulerService:
         trigger = CronTrigger.from_crontab(cron_schedule)
 
         def _job() -> str:
-            with SessionLocal() as db:
-                transactions = (
-                    db.query(Transaction)
-                    .filter(Transaction.user_id == user_id)
-                    .all()
+            try:
+                with SessionLocal() as db:
+                    transactions = (
+                        db.query(Transaction)
+                        .filter(Transaction.user_id == user_id)
+                        .all()
+                    )
+
+                report = build_report(transactions, period=period)
+                csv_path = output_dir / f"report-{user_id}-{date.today().isoformat()}.csv"
+                generated_path = generate_csv_report(report, csv_path)
+
+                send_email_with_attachment(
+                    recipients,
+                    subject=f"Expense Tracker {period.title()} Report",
+                    body=f"Attached is your latest {period} expense report.",
+                    attachment_path=generated_path,
+                    smtp_host=smtp_host or settings.SMTP_HOST,
+                    smtp_port=smtp_port or settings.SMTP_PORT,
+                    sender=sender or settings.SMTP_SENDER,
+                    username=settings.SMTP_USERNAME,
+                    password=settings.SMTP_PASSWORD,
+                    use_tls=settings.SMTP_USE_TLS,
+                    use_ssl=settings.SMTP_USE_SSL,
                 )
-
-            report = build_report(transactions, period="weekly")
-            csv_path = output_dir / f"report-{user_id}-{date.today().isoformat()}.csv"
-            generated_path = generate_csv_report(report, csv_path)
-
-            send_email_with_attachment(
-                recipients,
-                subject="Expense Tracker Weekly Report",
-                body="Attached is your latest weekly expense report.",
-                attachment_path=generated_path,
-                smtp_host=smtp_host or settings.SMTP_HOST,
-                smtp_port=smtp_port or settings.SMTP_PORT,
-                sender=sender or settings.SMTP_SENDER,
-                username=settings.SMTP_USERNAME,
-                password=settings.SMTP_PASSWORD,
-                use_tls=settings.SMTP_USE_TLS,
-                use_ssl=settings.SMTP_USE_SSL,
-            )
-            return generated_path
+                logger.info(
+                    "report_job_success",
+                    user_id=user_id,
+                    period=period,
+                    path=generated_path,
+                )
+                return generated_path
+            except Exception:
+                logger.exception(
+                    "report_job_failed",
+                    user_id=user_id,
+                    period=period,
+                )
+                raise
 
         return self.scheduler.add_job(
             _job,
             trigger=trigger,
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=3600,
         )

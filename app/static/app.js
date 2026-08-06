@@ -1,6 +1,4 @@
 const AUTH_STORAGE_KEY = 'deepnav_auth';
-const TRANSACTIONS_BASE_KEY = 'deepnav_transactions';
-const CATEGORIES_BASE_KEY = 'deepnav_categories';
 const DEFAULT_CATEGORIES = {
   INCOME: ['Salary', 'Investment', 'Freelance', 'Other'],
   EXPENSE: ['Food', 'Transport', 'Utilities', 'Entertainment', 'Shopping', 'Other'],
@@ -19,14 +17,8 @@ const state = {
   isExpense: true,
 };
 
-function getStorageKey() {
-  if (!state.auth.email) return TRANSACTIONS_BASE_KEY;
-  return `${TRANSACTIONS_BASE_KEY}_${state.auth.email.toLowerCase()}`;
-}
-
-function getCategoryStorageKey() {
-  if (!state.auth.email) return CATEGORIES_BASE_KEY;
-  return `${CATEGORIES_BASE_KEY}_${state.auth.email.toLowerCase()}`;
+function getAuthToken() {
+  return state.auth.token;
 }
 
 function loadAuth() {
@@ -49,57 +41,6 @@ function clearAuth() {
   localStorage.removeItem(AUTH_STORAGE_KEY);
   state.transactions = [];
   state.categories = [];
-}
-
-function loadData() {
-  if (!state.auth.email) {
-    state.transactions = [];
-    return;
-  }
-
-  const stored = localStorage.getItem(getStorageKey());
-  state.transactions = stored ? JSON.parse(stored) : [];
-}
-
-function saveData() {
-  if (!state.auth.email) return;
-  localStorage.setItem(getStorageKey(), JSON.stringify(state.transactions));
-}
-
-function loadCategories() {
-  if (!state.auth.email) {
-    state.categories = [];
-    return;
-  }
-
-  const stored = localStorage.getItem(getCategoryStorageKey());
-  if (stored) {
-    try {
-      state.categories = JSON.parse(stored);
-      return;
-    } catch {
-      state.categories = [];
-    }
-  }
-
-  state.categories = [
-    ...DEFAULT_CATEGORIES.INCOME.map((name) => createCategoryEntry(name, 'INCOME')),
-    ...DEFAULT_CATEGORIES.EXPENSE.map((name) => createCategoryEntry(name, 'EXPENSE')),
-  ];
-  saveCategories();
-}
-
-function saveCategories() {
-  if (!state.auth.email) return;
-  localStorage.setItem(getCategoryStorageKey(), JSON.stringify(state.categories));
-}
-
-function createCategoryEntry(name, type) {
-  return {
-    id: `${type}-${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    name: name.trim(),
-    type,
-  };
 }
 
 function setAuthMessage(message, isError = true) {
@@ -133,73 +74,6 @@ function showAuthView(view) {
   clearAuthMessage();
 }
 
-async function loginUser(email, password) {
-  try {
-    const response = await fetch('/auth/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({ username: email, password }),
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.detail || 'Login failed.');
-    }
-
-    state.auth = {
-      token: data.access_token,
-      email: data.email,
-      fullName: data.full_name,
-    };
-    saveAuth();
-    loadCategories();
-    setCategoryInputs();
-    setCategoryFilterOptions();
-    setPageVisible(true);
-    loadData();
-    refreshUI();
-    return true;
-  } catch (error) {
-    setAuthMessage(error.message || 'Unable to sign in.');
-    return false;
-  }
-}
-
-async function registerUser(fullName, email, password) {
-  try {
-    const response = await fetch('/auth/register', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        full_name: fullName,
-        email,
-        password,
-      }),
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.detail || 'Registration failed.');
-    }
-
-    state.auth = {
-      token: null,
-      email: data.email,
-      fullName: data.full_name,
-    };
-    saveAuth();
-
-    return loginUser(email, password);
-  } catch (error) {
-    setAuthMessage(error.message || 'Unable to register.');
-    return false;
-  }
-}
-
 function setPageVisible(isAuthenticated) {
   const authPanel = document.getElementById('auth-panel');
   const appLayout = document.querySelector('main.layout');
@@ -207,21 +81,102 @@ function setPageVisible(isAuthenticated) {
   const logoutButton = document.getElementById('btn-logout');
   const userBadge = document.getElementById('user-badge');
   const userName = document.getElementById('user-name');
+  if (!authPanel || !appLayout) return;
 
   if (isAuthenticated) {
     authPanel.classList.add('hidden');
     appLayout.classList.remove('hidden');
-    clearButton.classList.remove('hidden');
-    logoutButton.classList.remove('hidden');
-    userBadge.classList.remove('hidden');
-    userName.textContent = state.auth.fullName || state.auth.email;
+    if (clearButton) clearButton.classList.remove('hidden');
+    if (logoutButton) logoutButton.classList.remove('hidden');
+    if (userBadge) userBadge.classList.remove('hidden');
+    if (userName) userName.textContent = state.auth.fullName || state.auth.email;
   } else {
     authPanel.classList.remove('hidden');
     appLayout.classList.add('hidden');
-    clearButton.classList.add('hidden');
-    logoutButton.classList.add('hidden');
-    userBadge.classList.add('hidden');
+    if (clearButton) clearButton.classList.add('hidden');
+    if (logoutButton) logoutButton.classList.add('hidden');
+    if (userBadge) userBadge.classList.add('hidden');
     showAuthView('login');
+  }
+}
+
+async function loadCategories() {
+  if (!state.auth.email || !state.auth.token) {
+    state.categories = [];
+    return;
+  }
+
+  try {
+    const response = await fetch('/categories', {
+      headers: { Authorization: `Bearer ${state.auth.token}` },
+    });
+    if (!response.ok) {
+      throw new Error('Failed to load categories.');
+    }
+    state.categories = await response.json();
+  } catch (error) {
+    console.error(error);
+    state.categories = [];
+  }
+
+  // Seed default categories if the user has none.
+  if (!state.categories.length) {
+    const defaults = [
+      ...DEFAULT_CATEGORIES.INCOME.map((name) => ({ name, type: 'INCOME' })),
+      ...DEFAULT_CATEGORIES.EXPENSE.map((name) => ({ name, type: 'EXPENSE' })),
+    ];
+    for (const category of defaults) {
+      try {
+        const response = await fetch('/categories', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${state.auth.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(category),
+        });
+        if (response.ok) {
+          const created = await response.json();
+          state.categories.push(created);
+        }
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+}
+
+function mapApiTransaction(item) {
+  const category = state.categories.find((c) => c.uuid === item.category_uuid);
+  return {
+    id: item.uuid,
+    name: item.description || category?.name || 'Transaction',
+    amount: parseFloat(item.amount) || 0,
+    category: item.category_name || category?.name || 'Other',
+    date: item.transaction_date,
+    note: item.description || '',
+    type: (item.category_type || '').toUpperCase() === 'INCOME' ? 'income' : 'expense',
+  };
+}
+
+async function loadData() {
+  if (!state.auth.email || !state.auth.token) {
+    state.transactions = [];
+    return;
+  }
+
+  try {
+    const response = await fetch('/transactions?limit=500', {
+      headers: { Authorization: `Bearer ${state.auth.token}` },
+    });
+    if (!response.ok) {
+      throw new Error('Failed to load transactions.');
+    }
+    const data = await response.json();
+    state.transactions = (data.items || []).map(mapApiTransaction);
+  } catch (error) {
+    console.error(error);
+    state.transactions = [];
   }
 }
 
@@ -229,10 +184,11 @@ function setCategoryInputs() {
   const categorySelect = document.getElementById('field-category');
   const categoryText = document.getElementById('field-category-text');
   const categoryType = state.isExpense ? 'EXPENSE' : 'INCOME';
+  if (!categorySelect) return;
 
   categorySelect.innerHTML = state.categories
     .filter((category) => category.type === categoryType)
-    .map((category) => `<option value="${category.id}">${category.name}</option>`)
+    .map((category) => `<option value="${category.uuid}">${category.name}</option>`)
     .join('');
 
   if (!categorySelect.options.length) {
@@ -242,6 +198,18 @@ function setCategoryInputs() {
   if (categoryText) {
     categoryText.placeholder = `Add new ${state.isExpense ? 'expense' : 'income'} category`;
   }
+}
+
+function setCategoryFilterOptions() {
+  const filterCategory = document.getElementById('filter-category');
+  if (!filterCategory) return;
+
+  const expenseCategories = state.categories
+    .filter((category) => category.type === 'EXPENSE')
+    .map((category) => `<option value="${category.name}">${category.name}</option>`)
+    .join('');
+
+  filterCategory.innerHTML = `<option value="All">All categories</option>${expenseCategories}`;
 }
 
 function renderCategoryManagement() {
@@ -258,35 +226,47 @@ function renderCategoryManagement() {
 
   list.innerHTML = categories
     .map((category) => `
-      <div class="category-item" data-id="${category.id}">
+      <div class="category-item" data-id="${category.uuid}">
         <span>${category.name}</span>
-        <button type="button" class="category-delete" data-id="${category.id}">Delete</button>
+        <button type="button" class="category-delete" data-id="${category.uuid}">Delete</button>
       </div>
     `)
     .join('');
 
   list.querySelectorAll('.category-delete').forEach((button) => {
     button.addEventListener('click', () => {
-      const id = button.dataset.id;
-      deleteCategory(id);
+      deleteCategory(button.dataset.id);
     });
   });
 }
 
-function deleteCategory(id) {
-  const category = state.categories.find((item) => item.id === id);
+async function deleteCategory(uuid) {
+  const category = state.categories.find((item) => item.uuid === uuid);
   if (!category) return;
 
-  if (!confirm(`Delete category '${category.name}'? This will not remove existing transaction entries.`)) return;
+  if (!confirm(`Delete category '${category.name}'?`)) return;
 
-  state.categories = state.categories.filter((item) => item.id !== id);
-  saveCategories();
+  try {
+    const response = await fetch(`/categories/${uuid}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    });
+    if (!response.ok && response.status !== 204) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to delete category.');
+    }
+    state.categories = state.categories.filter((item) => item.uuid !== uuid);
+  } catch (error) {
+    alert(error.message || 'Failed to delete category.');
+    return;
+  }
+
   setCategoryInputs();
   setCategoryFilterOptions();
   renderCategoryManagement();
 }
 
-function addCategory(event) {
+async function addCategory(event) {
   event.preventDefault();
   const categoryText = document.getElementById('field-category-text');
   if (!categoryText) return;
@@ -304,13 +284,30 @@ function addCategory(event) {
     return;
   }
 
-  const category = createCategoryEntry(categoryName, categoryType);
-  state.categories.push(category);
-  saveCategories();
+  try {
+    const response = await fetch('/categories', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${getAuthToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name: categoryName, type: categoryType }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to add category.');
+    }
+    const created = await response.json();
+    state.categories.push(created);
+    categoryText.value = '';
+  } catch (error) {
+    alert(error.message || 'Failed to add category.');
+    return;
+  }
+
   setCategoryInputs();
   setCategoryFilterOptions();
   renderCategoryManagement();
-  categoryText.value = '';
 }
 
 function onTransactionTypeChange() {
@@ -319,55 +316,11 @@ function onTransactionTypeChange() {
   renderCategoryManagement();
 }
 
-function setupAuthForms() {
-  document.querySelectorAll('.auth-tab').forEach((tab) => {
-    tab.addEventListener('click', () => showAuthView(tab.dataset.view));
-  });
-
-  const loginForm = document.getElementById('login-form');
-  loginForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const email = document.getElementById('login-email').value.trim();
-    const password = document.getElementById('login-password').value;
-
-    if (!email || !password) {
-      setAuthMessage('Please enter both email and password.');
-      return;
-    }
-
-    await loginUser(email, password);
-  });
-
-  const registerForm = document.getElementById('register-form');
-  registerForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const fullName = document.getElementById('register-name').value.trim();
-    const email = document.getElementById('register-email').value.trim();
-    const password = document.getElementById('register-password').value;
-
-    if (!fullName || !email || !password) {
-      setAuthMessage('Please complete all registration fields.');
-      return;
-    }
-
-    await registerUser(fullName, email, password);
-  });
-}
-
-function setupLogout() {
-  const logoutButton = document.getElementById('btn-logout');
-  logoutButton.addEventListener('click', () => {
-    clearAuth();
-    saveAuth();
-    setPageVisible(false);
-  });
-}
-
 function getCurrentMonthTransactions() {
   const now = new Date();
   return state.transactions.filter((item) => {
-    const date = new Date(item.date);
-    return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+    const d = new Date(item.date);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
   });
 }
 
@@ -380,7 +333,7 @@ function getFilteredTransactions() {
       const term = state.search.trim().toLowerCase();
       if (!term) return true;
       return [item.name, item.category, item.note].some((value) =>
-        value.toLowerCase().includes(term),
+        String(value).toLowerCase().includes(term),
       );
     })
     .sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -404,15 +357,16 @@ function updateMetrics() {
 function renderTransactionList() {
   const list = document.getElementById('transaction-list');
   const emptyState = document.getElementById('empty-state');
+  if (!list) return;
   const transactions = getFilteredTransactions();
 
   if (!transactions.length) {
     list.innerHTML = '';
-    emptyState.classList.remove('hidden');
+    if (emptyState) emptyState.classList.remove('hidden');
     return;
   }
 
-  emptyState.classList.add('hidden');
+  if (emptyState) emptyState.classList.add('hidden');
   list.innerHTML = transactions
     .map((item) => {
       const sign = item.type === 'income' ? '+' : '-';
@@ -438,14 +392,30 @@ function renderTransactionList() {
     })
     .join('');
 
-  document.querySelectorAll('.delete-button').forEach((button) => {
+  list.querySelectorAll('.delete-button').forEach((button) => {
     button.addEventListener('click', () => {
-      const id = button.getAttribute('data-id');
-      state.transactions = state.transactions.filter((item) => item.id !== id);
-      saveData();
-      refreshUI();
+      deleteTransaction(button.getAttribute('data-id'));
     });
   });
+}
+
+async function deleteTransaction(id) {
+  if (!confirm('Delete this transaction?')) return;
+  try {
+    const response = await fetch(`/transactions/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    });
+    if (!response.ok && response.status !== 204) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to delete transaction.');
+    }
+    state.transactions = state.transactions.filter((item) => item.id !== id);
+  } catch (error) {
+    alert(error.message || 'Failed to delete transaction.');
+    return;
+  }
+  refreshUI();
 }
 
 function drawDonutChart() {
@@ -456,7 +426,8 @@ function drawDonutChart() {
   const categories = state.categories
     .filter((category) => category.type === 'EXPENSE')
     .map((category) => category.name);
-  const totals = categories.reduce((acc, category) => ({ ...acc, [category]: 0 }), {});
+  const totals = {};
+  categories.forEach((category) => { totals[category] = 0; });
   monthItems.forEach((item) => {
     if (totals[item.category] !== undefined) {
       totals[item.category] += item.amount;
@@ -575,115 +546,391 @@ function refreshUI() {
   drawBarChart();
 }
 
+async function onTransactionSubmit(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const name = document.getElementById('field-name').value.trim();
+  const amountValue = parseFloat(document.getElementById('field-amount').value);
+  const date = document.getElementById('field-date').value;
+  const categoryId = document.getElementById('field-category').value;
+  const note = document.getElementById('field-note').value.trim();
+
+  const category = state.categories.find((item) => item.uuid === categoryId);
+
+  if (!name || Number.isNaN(amountValue) || !date || !category) {
+    alert('Please complete the transaction name, amount, date, and category.');
+    return;
+  }
+
+  try {
+    const response = await fetch('/transactions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${getAuthToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        category_uuid: category.uuid,
+        amount: amountValue.toFixed(2),
+        transaction_date: date,
+        description: note || name,
+      }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to save transaction.');
+    }
+    await loadData();
+  } catch (error) {
+    alert(error.message || 'Failed to save transaction.');
+    return;
+  }
+
+  form.reset();
+  const dateField = document.getElementById('field-date');
+  if (dateField) dateField.valueAsDate = new Date();
+  const typeToggle = document.getElementById('type-toggle');
+  const toggleLabel = document.querySelector('.toggle-label');
+  if (typeToggle) typeToggle.checked = true;
+  if (toggleLabel) toggleLabel.textContent = 'Expense';
+  state.isExpense = true;
+  refreshUI();
+}
+
 function setupForm() {
   const form = document.getElementById('transaction-form');
+  if (!form) return;
   const typeToggle = document.getElementById('type-toggle');
   const toggleLabel = document.querySelector('.toggle-label');
   const dateField = document.getElementById('field-date');
   const addCategoryButton = document.getElementById('btn-add-category');
-  dateField.valueAsDate = new Date();
+  if (dateField) dateField.valueAsDate = new Date();
 
-  typeToggle.addEventListener('change', () => {
-    state.isExpense = typeToggle.checked;
-    toggleLabel.textContent = state.isExpense ? 'Expense' : 'Income';
-    onTransactionTypeChange();
-  });
+  if (typeToggle) {
+    typeToggle.addEventListener('change', () => {
+      state.isExpense = typeToggle.checked;
+      if (toggleLabel) toggleLabel.textContent = state.isExpense ? 'Expense' : 'Income';
+      onTransactionTypeChange();
+    });
+  }
 
   if (addCategoryButton) {
     addCategoryButton.addEventListener('click', addCategory);
   }
 
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const name = document.getElementById('field-name').value.trim();
-    const amountValue = parseFloat(document.getElementById('field-amount').value);
-    const date = document.getElementById('field-date').value;
-    const categoryId = document.getElementById('field-category').value;
-    const note = document.getElementById('field-note').value.trim();
-
-    const category = state.categories.find((item) => item.id === categoryId);
-
-    if (!name || Number.isNaN(amountValue) || !date || !category) {
-      alert('Please complete the transaction name, amount, date, and category.');
-      return;
-    }
-
-    const transaction = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name,
-      amount: Math.abs(amountValue),
-      category: category.name,
-      date,
-      note,
-      type: state.isExpense ? 'expense' : 'income',
-    };
-
-    state.transactions.unshift(transaction);
-    saveData();
-    form.reset();
-    dateField.valueAsDate = new Date();
-    typeToggle.checked = true;
-    toggleLabel.textContent = 'Expense';
-    state.isExpense = true;
-    refreshUI();
-  });
+  form.addEventListener('submit', onTransactionSubmit);
 }
 
 function setupFilters() {
   const searchInput = document.getElementById('search-input');
   const filterCategory = document.getElementById('filter-category');
 
-  searchInput.addEventListener('input', () => {
-    state.search = searchInput.value;
-    renderTransactionList();
-  });
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      state.search = searchInput.value;
+      renderTransactionList();
+    });
+  }
 
-  filterCategory.addEventListener('change', () => {
-    state.categoryFilter = filterCategory.value;
-    renderTransactionList();
-  });
-}
-
-function setCategoryFilterOptions() {
-  const filterCategory = document.getElementById('filter-category');
-  if (!filterCategory) return;
-
-  const expenseCategories = state.categories
-    .filter((category) => category.type === 'EXPENSE')
-    .map((category) => `<option value="${category.name}">${category.name}</option>`)
-    .join('');
-
-  filterCategory.innerHTML = `<option value="All">All categories</option>${expenseCategories}`;
+  if (filterCategory) {
+    filterCategory.addEventListener('change', () => {
+      state.categoryFilter = filterCategory.value;
+      renderTransactionList();
+    });
+  }
 }
 
 function setupClear() {
   const clearButton = document.getElementById('btn-clear-all');
-  clearButton.addEventListener('click', () => {
+  if (!clearButton) return;
+  clearButton.addEventListener('click', async () => {
     if (!confirm('Remove all saved transactions for this user?')) return;
+    for (const item of [...state.transactions]) {
+      try {
+        await fetch(`/transactions/${item.id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${getAuthToken()}` },
+        });
+      } catch (error) {
+        console.error(error);
+      }
+    }
     state.transactions = [];
-    saveData();
     refreshUI();
   });
 }
 
-function initializeApp() {
-  loadAuth();
-  if (state.auth.token) {
-    loadCategories();
+function setReportResult(message, isError = false) {
+  const result = document.getElementById('report-result');
+  if (!result) return;
+  result.textContent = message;
+  result.style.color = isError ? '#ffb3b3' : '#a3ffb0';
+}
+
+function getReportParams(period) {
+  const params = new URLSearchParams();
+  if (period && period !== 'custom') {
+    params.set('period', period);
+  } else {
+    params.set('period', 'custom');
+  }
+  if (period === 'custom') {
+    const start = document.getElementById('report-start-date').value;
+    const end = document.getElementById('report-end-date').value;
+    if (start) params.set('start_date', start);
+    if (end) params.set('end_date', end);
+  }
+  return params;
+}
+
+async function viewReportSummary() {
+  const period = document.getElementById('report-period').value;
+  const params = getReportParams(period);
+  try {
+    const response = await fetch(`/reports/summary?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to generate report.');
+    }
+    setReportResult(
+      `Income: ${data.total_income} | Expenses: ${data.total_expenses} | Net: ${data.net_balance}`,
+      false,
+    );
+  } catch (error) {
+    setReportResult(error.message, true);
+  }
+}
+
+async function downloadReportCsv() {
+  const period = document.getElementById('report-period').value;
+  const params = getReportParams(period);
+  try {
+    const response = await fetch(`/reports/summary/csv?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to download report.');
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${period}-report.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setReportResult('CSV report downloaded.', false);
+  } catch (error) {
+    setReportResult(error.message, true);
+  }
+}
+
+async function emailReport() {
+  const period = document.getElementById('report-period').value;
+  const recipient = document.getElementById('report-recipient').value.trim();
+  if (!recipient) {
+    setReportResult('Please enter a recipient email address.', true);
+    return;
+  }
+  const params = getReportParams(period);
+  params.append('recipients', recipient);
+  try {
+    const response = await fetch(`/reports/summary/email?${params.toString()}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to send email.');
+    }
+    setReportResult(`Report emailed to ${(data.recipients || []).join(', ')}.`, false);
+  } catch (error) {
+    setReportResult(error.message, true);
+  }
+}
+
+async function scheduleReport() {
+  const recipients = document.getElementById('report-recipient').value.trim();
+  if (!recipients) {
+    setReportResult('Please enter a recipient email address to schedule.', true);
+    return;
+  }
+  const period = document.getElementById('report-period').value;
+  const body = {
+    period,
+    recipients: [recipients],
+  };
+  try {
+    const response = await fetch('/reports/schedule', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${getAuthToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to schedule report.');
+    }
+    setReportResult(`Report scheduled (job ${data.job_id}).`, false);
+  } catch (error) {
+    setReportResult(error.message, true);
+  }
+}
+
+function setupReports() {
+  const periodSelect = document.getElementById('report-period');
+  const customDates = document.getElementById('report-custom-dates');
+  if (periodSelect) {
+    periodSelect.addEventListener('change', () => {
+      if (customDates) {
+        customDates.style.display = periodSelect.value === 'custom' ? '' : 'none';
+      }
+    });
+  }
+  const summaryBtn = document.getElementById('btn-report-summary');
+  if (summaryBtn) summaryBtn.addEventListener('click', viewReportSummary);
+  const csvBtn = document.getElementById('btn-report-csv');
+  if (csvBtn) csvBtn.addEventListener('click', downloadReportCsv);
+  const emailBtn = document.getElementById('btn-report-email');
+  if (emailBtn) emailBtn.addEventListener('click', emailReport);
+  const scheduleBtn = document.getElementById('btn-report-schedule');
+  if (scheduleBtn) scheduleBtn.addEventListener('click', scheduleReport);
+}
+
+async function loginUser(email, password) {
+  try {
+    const response = await fetch('/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ username: email, password }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.detail || 'Login failed.');
+    }
+
+    state.auth = {
+      token: data.access_token,
+      email: data.email,
+      fullName: data.full_name,
+    };
+    saveAuth();
+    setPageVisible(true);
+    await loadCategories();
     setCategoryInputs();
     setCategoryFilterOptions();
     renderCategoryManagement();
-    loadData();
-  }
-  setPageVisible(!!state.auth.token);
-  if (state.auth.token) {
+    await loadData();
     refreshUI();
+    return true;
+  } catch (error) {
+    setAuthMessage(error.message || 'Unable to sign in.');
+    return false;
   }
+}
+
+async function registerUser(fullName, email, password) {
+  try {
+    const response = await fetch('/auth/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        full_name: fullName,
+        email,
+        password,
+      }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.detail || 'Registration failed.');
+    }
+
+    return loginUser(email, password);
+  } catch (error) {
+    setAuthMessage(error.message || 'Unable to register.');
+    return false;
+  }
+}
+
+function setupAuthForms() {
+  document.querySelectorAll('.auth-tab').forEach((tab) => {
+    tab.addEventListener('click', () => showAuthView(tab.dataset.view));
+  });
+
+  const loginForm = document.getElementById('login-form');
+  if (loginForm) {
+    loginForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      if (!email || !password) {
+        setAuthMessage('Please enter both email and password.');
+        return;
+      }
+
+      await loginUser(email, password);
+    });
+  }
+
+  const registerForm = document.getElementById('register-form');
+  if (registerForm) {
+    registerForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const fullName = document.getElementById('register-name').value.trim();
+      const email = document.getElementById('register-email').value.trim();
+      const password = document.getElementById('register-password').value;
+
+      if (!fullName || !email || !password) {
+        setAuthMessage('Please complete all registration fields.');
+        return;
+      }
+
+      await registerUser(fullName, email, password);
+    });
+  }
+}
+
+function setupLogout() {
+  const logoutButton = document.getElementById('btn-logout');
+  if (!logoutButton) return;
+  logoutButton.addEventListener('click', () => {
+    clearAuth();
+    saveAuth();
+    setPageVisible(false);
+  });
+}
+
+async function initializeApp() {
+  loadAuth();
   setupAuthForms();
   setupLogout();
   setupForm();
   setupFilters();
   setupClear();
+  setupReports();
+
+  if (state.auth.token) {
+    setPageVisible(true);
+    await loadCategories();
+    setCategoryInputs();
+    setCategoryFilterOptions();
+    renderCategoryManagement();
+    await loadData();
+    refreshUI();
+  } else {
+    setPageVisible(false);
+  }
 }
 
 window.addEventListener('load', initializeApp);

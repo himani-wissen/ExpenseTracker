@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -7,19 +8,34 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routers.auth import router as auth_router
 from app.api.routers.category import router as category_router
+from app.api.routers.report import router as report_router
 from app.api.routers.transaction import router as transaction_router
 from app.core.config import settings
-from app.core.logging import setup_logging
+from app.core.logging import logger, setup_logging
 from app.middleware.request_logging import RequestLoggingMiddleware
 from app.exceptions.handlers import register_exception_handlers
+from app.services.scheduler_service import SchedulerService
 
 setup_logging()
+
+scheduler_service = SchedulerService()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if settings.SCHEDULER_ENABLED:
+        scheduler_service.start()
+        logger.info("scheduler_started_from_lifespan")
+    yield
+    scheduler_service.shutdown()
+
 
 BASE_DIR = Path(__file__).resolve().parent
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     debug=settings.DEBUG,
+    lifespan=lifespan,
 )
 
 # CORS
@@ -41,6 +57,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 app.include_router(auth_router)
 app.include_router(category_router)
 app.include_router(transaction_router)
+app.include_router(report_router)
 
 
 @app.get("/")

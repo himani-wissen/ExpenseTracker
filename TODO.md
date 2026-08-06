@@ -1,36 +1,39 @@
-# Improvement Plan — Implemented
+# Implementation Todo
 
-## 1. Critical fixes
-- [x] Fix main.py NameError + duplicate router registration
-- [x] Fix category.py broken property indentation (removed stray module-level property)
-- [x] core/dependencies.py: handle ValueError -> 401, check is_active
-- [x] auth_service.py: check is_active, normalize email (lowercase)
-- [x] auth router: OAuth2PasswordRequestForm login (Swagger-compatible)
-- [x] transaction model: Decimal for amount
-- [x] category delete: handle FK IntegrityError -> 409 (CategoryInUseException)
+## 1. Exceptions
+- [x] Add `InvalidAmountException` and `InvalidDateRangeException` to `app/exceptions/__init__.py`
 
-## 2. Error handling
-- [x] Add exceptions base (AppException) + global exception handlers
-- [x] Wire structlog logging middleware + request id
-- [x] Consistent exception-driven responses (removed try/except boilerplate)
+## 2. Config
+- [x] Add scheduler/email config settings to `app/core/config.py`
 
-## 3. Polish
-- [x] Remove duplicate get_db (app/dependencies.py now re-exports from app.db.dependencies)
-- [x] Remove duplicate get_by_uuid in category_repository
-- [x] UserResponse.uuid -> UUID type
-- [x] Clean model imports
-- [x] Add unique constraints (users.email, categories (user_id,name,type))
-- [x] Pin bcrypt==4.0.1 in requirements
+## 3. Report service
+- [x] Add date-range/category filtering and monthly period support to `app/services/report_service.py`
 
-## 4. Large-scale
-- [x] Pagination for transactions (limit/offset + TransactionListResponse)
-- [x] Indexes on FKs/date + migration
-- [x] Connection pool tuning (config-driven)
-- [x] Dockerfile: remove --reload, non-root user
-- [x] Health split live/ready
-- [x] Settings: SECRET_KEY min length, CORS, pool
-- [x] CORS middleware
-- [x] JWT leeway/issuer/audience
-- [x] .env.example, .dockerignore
-- [x] README updated
-</content>
+## 4. Scheduler service
+- [x] Harden `app/services/scheduler_service.py` (period support, logging, bounding options)
+
+## 5. Report router
+- [x] Create `app/api/routers/report.py` (summary, csv, email, schedule endpoints)
+
+## 6. App lifecycle
+- [x] Wire scheduler startup/shutdown in `app/main.py` lifespan + register report router
+
+## 7. Tests
+- [x] Add tests for report API, invalid amount/date exceptions, scheduler
+
+## 8. Docs
+- [x] Update README with new endpoints and scheduler config
+
+## 9. Email error handling
+- [x] Add `EmailSendingException` (502) and wrap SMTP failures gracefully
+- [x] UI: uniform report buttons + clean report panel styling
+
+## 10. Frontend backend sync (final delivery)
+- [x] Rewrite `app/static/app.js` to persist categories & transactions via the backend API
+- [x] `loadCategories()` fetches `/categories` and seeds default categories via POST
+- [x] `loadData()` fetches `/transactions?limit=500` and maps API responses to the UI
+- [x] Transaction form submit → `POST /transactions` (category_uuid, amount, transaction_date, description)
+- [x] Delete transaction → `DELETE /transactions/{uuid}`
+- [x] Add category → `POST /categories`; delete category → `DELETE /categories/{uuid}`
+- [x] Category <select> uses backend `uuid`; report summary/csv/email/schedule call `/reports/*`
+- [x] Proper async initialization on login and page load

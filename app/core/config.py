@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     DB_POOL_TIMEOUT: int = 30
     DB_POOL_RECYCLE: int = 1800
 
+    # --- SMTP / email reports ---
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 25
     SMTP_USERNAME: str | None = None
@@ -41,6 +42,13 @@ class Settings(BaseSettings):
 
     REPORT_OUTPUT_DIR: str = "./reports"
 
+    # --- Scheduler / background reports ---
+    SCHEDULER_ENABLED: bool = True
+    REPORT_DEFAULT_PERIOD: str = "weekly"
+    REPORT_DEFAULT_CRON: str = "0 8 * * mon"  # Mondays 08:00
+    REPORT_MONTHLY_CRON: str = "0 8 1 * *"  # 1st of month 08:00
+    REPORT_DEFAULT_EMAILS: list[str] = []
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -50,4 +58,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-

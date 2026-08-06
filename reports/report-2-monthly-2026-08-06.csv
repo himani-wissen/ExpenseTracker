@@ -1,0 +1,9 @@
+metric,value
+period,monthly
+total_income,1000.00
+total_expenses,10.00
+net_balance,990.00
+
+category,total
+Food,10.00
+Salary,1000.00

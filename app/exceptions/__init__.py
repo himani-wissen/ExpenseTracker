@@ -44,6 +44,21 @@ class InvalidCategoryException(AppException):
     detail = "Invalid category."
 
 
+class InvalidAmountException(AppException):
+    status_code = 400
+    detail = "Amount must be a positive number."
+
+
+class InvalidDateRangeException(AppException):
+    status_code = 400
+    detail = "Invalid date range. start_date must be on or before end_date."
+
+
 class CategoryInUseException(AppException):
     status_code = 409
     detail = "Category is in use by transactions and cannot be deleted."
+
+
+class EmailSendingException(AppException):
+    status_code = 502
+    detail = "Failed to send email. Check your SMTP configuration."

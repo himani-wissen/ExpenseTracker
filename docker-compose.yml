@@ -13,12 +13,20 @@ services:
     env_file:
       - .env
 
+    environment:
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      SMTP_USE_TLS: "false"
+      SMTP_USE_SSL: "false"
+
     volumes:
       - .:/app
 
     depends_on:
       postgres:
         condition: service_healthy
+      mailhog:
+        condition: service_started
 
   postgres:
 
@@ -63,6 +71,18 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  mailhog:
+
+    image: mailhog/mailhog
+
+    container_name: expense_tracker_mailhog
+
+    restart: unless-stopped
+
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   postgres_data:

@@ -151,6 +151,49 @@
             </form>
           </div>
 
+<div class="panel-section">
+            <div class="section-header">
+              <div>
+                <h2>Reports & Email</h2>
+                <p>Generate on-demand summaries, download CSV, send by email, or schedule a recurring report.</p>
+              </div>
+            </div>
+
+            <div class="report-form">
+              <div class="field-row">
+                <label>
+                  Recipient email(s)
+                  <input type="email" id="report-recipient" placeholder="you@example.com" />
+                </label>
+                <label>
+                  Period
+                  <select id="report-period">
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly" selected>Monthly</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                </label>
+              </div>
+              <div class="field-row" id="report-custom-dates" style="display:none">
+                <label>
+                  Start date
+                  <input type="date" id="report-start-date" />
+                </label>
+                <label>
+                  End date
+                  <input type="date" id="report-end-date" />
+                </label>
+              </div>
+<div class="report-actions">
+                <button type="button" id="btn-report-summary" class="secondary">View Summary</button>
+                <button type="button" id="btn-report-csv" class="secondary">Download CSV</button>
+                <button type="button" id="btn-report-email" class="secondary">Email Report</button>
+                <button type="button" id="btn-report-schedule" class="secondary">Schedule Weekly</button>
+              </div>
+              <div class="report-result" id="report-result"></div>
+            </div>
+          </div>
+
           <div class="panel-section">
             <div class="section-header space-between">
               <div>

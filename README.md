@@ -24,6 +24,8 @@ A production-oriented FastAPI backend for tracking income and expenses.
 - Health endpoints: `/health/live`, `/health/ready`, and `/health`
 - Built-in frontend UI served from the API
 - Production-ready connection pooling
+- **Reporting**: on-demand weekly/monthly/custom summaries (JSON + CSV download + email)
+- **Scheduled reports**: automatic background report generation via APScheduler (started in the app lifespan)
 
 ## Requirements
 
@@ -99,3 +101,41 @@ See `.env.example` for the full list. Key ones:
 | `SMTP_PASSWORD` | SMTP password |
 | `SMTP_SENDER` | From address for email notifications |
 | `REPORT_OUTPUT_DIR` | Directory for generated reports |
+| `SCHEDULER_ENABLED` | Enable the background APScheduler at app startup (default `true`) |
+| `REPORT_DEFAULT_PERIOD` | Default report period (`weekly` / `monthly`) |
+| `REPORT_DEFAULT_CRON` | Cron expression for the weekly report (default `0 8 * * mon`) |
+| `REPORT_MONTHLY_CRON` | Cron expression for the monthly report (default `0 8 1 * *`) |
+| `REPORT_DEFAULT_EMAILS` | Default recipients for scheduled reports (JSON list) |
+
+## Reports & Scheduler
+
+The application exposes on-demand report endpoints and an automatic background scheduler.
+
+### Endpoints (all require a Bearer token)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/reports/summary` | On-demand JSON summary. Query params: `period` (`weekly`/`monthly`/`custom`), `start_date`, `end_date`, `category_uuid`. |
+| `GET` | `/reports/summary/csv` | Download the summary as a CSV file. |
+| `POST` | `/reports/summary/email` | Generate and email the report. Query param `recipients` (repeatable). |
+| `POST` | `/reports/schedule` | Schedule a recurring report. Body `{ "period": "weekly", "recipients": [...], "cron": "..." }`. |
+
+### Example
+
+```bash
+# JSON summary for the current month
+curl -X GET "http://localhost:8000/reports/summary?period=monthly" \
+  -H "Authorization: Bearer <token>"
+
+# Download a CSV report for a custom date range
+curl -X GET "http://localhost:8000/reports/summary/csv?start_date=2026-01-01&end_date=2026-01-31" \
+  -H "Authorization: Bearer <token>" --output report.csv
+
+# Schedule a weekly report
+curl -X POST "http://localhost:8000/reports/schedule" \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"period": "weekly", "recipients": ["user@example.com"]}'
+```
+
+The APScheduler background job is started automatically when the FastAPI app starts (via the lifespan) and shut down cleanly on exit. Set `SCHEDULER_ENABLED=false` to disable it.

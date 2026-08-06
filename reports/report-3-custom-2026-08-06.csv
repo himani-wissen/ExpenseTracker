@@ -1,0 +1,10 @@
+metric,value
+period,custom
+total_income,3100.00
+total_expenses,70.00
+net_balance,3030.00
+
+category,total
+Food,70.00
+Investment,100.00
+Salary,3000.00

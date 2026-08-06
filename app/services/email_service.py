@@ -5,6 +5,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 from app.core.config import settings
+from app.exceptions import EmailSendingException
 
 
 def send_email_with_attachment(
@@ -44,16 +45,21 @@ def send_email_with_attachment(
     username = username or settings.SMTP_USERNAME
     password = password or settings.SMTP_PASSWORD
 
-    if use_ssl:
-        with smtplib.SMTP_SSL(smtp_host, smtp_port) as smtp:
+    try:
+        if use_ssl:
+            with smtplib.SMTP_SSL(smtp_host, smtp_port) as smtp:
+                if username and password:
+                    smtp.login(username, password)
+                smtp.send_message(message)
+            return
+
+        with smtplib.SMTP(smtp_host, smtp_port) as smtp:
+            if use_tls:
+                smtp.starttls()
             if username and password:
                 smtp.login(username, password)
             smtp.send_message(message)
-        return
-
-    with smtplib.SMTP(smtp_host, smtp_port) as smtp:
-        if use_tls:
-            smtp.starttls()
-        if username and password:
-            smtp.login(username, password)
-        smtp.send_message(message)
+    except (smtplib.SMTPException, OSError) as exc:
+        raise EmailSendingException(
+            f"Failed to send email via {smtp_host}:{smtp_port}. {exc}"
+        ) from exc
