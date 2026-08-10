@@ -62,3 +62,18 @@ class CategoryInUseException(AppException):
 class EmailSendingException(AppException):
     status_code = 502
     detail = "Failed to send email. Check your SMTP configuration."
+
+
+class InvalidBudgetException(AppException):
+    status_code = 400
+    detail = "Invalid budget. Budgets can only be set for EXPENSE categories."
+
+
+class BudgetNotFoundException(AppException):
+    status_code = 404
+    detail = "Budget not found."
+
+
+class BudgetAlreadyExistsException(AppException):
+    status_code = 409
+    detail = "A budget already exists for this category."

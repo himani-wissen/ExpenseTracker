@@ -12,8 +12,11 @@ from app.db.base_model import BaseModelMixin, TimestampMixin
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from app.models.budget import Budget
     from app.models.category import Category
     from app.models.transaction import Transaction
+
+
 class User(Base, BaseModelMixin, TimestampMixin):
     __tablename__ = "users"
 
@@ -54,6 +57,11 @@ class User(Base, BaseModelMixin, TimestampMixin):
     )
 
     transactions: Mapped[list["Transaction"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    budgets: Mapped[list["Budget"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
     )

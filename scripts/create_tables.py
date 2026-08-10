@@ -10,6 +10,7 @@ from app.db.base import Base
 import app.models.user
 import app.models.category
 import app.models.transaction
+import app.models.budget
 
 print('Creating tables...')
 Base.metadata.create_all(bind=engine)

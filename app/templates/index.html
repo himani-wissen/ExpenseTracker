@@ -194,6 +194,34 @@
             </div>
           </div>
 
+<div class="panel-section">
+            <div class="section-header">
+              <div>
+                <h2>Budgets</h2>
+                <p>Set a monthly limit per expense category and track spending in real time.</p>
+              </div>
+            </div>
+
+            <div class="budget-section">
+              <div class="budget-form">
+                <div class="field-row">
+                  <label>
+                    Category
+                    <select id="budget-category"></select>
+                  </label>
+                  <label>
+                    Monthly limit
+                    <input type="number" id="budget-amount" min="0" step="0.01" placeholder="0.00" required />
+                  </label>
+                </div>
+                <div class="report-actions">
+                  <button type="button" id="btn-budget-save" class="secondary">Set Budget</button>
+                </div>
+              </div>
+              <div class="budget-list" id="budget-list"></div>
+            </div>
+          </div>
+
           <div class="panel-section">
             <div class="section-header space-between">
               <div>

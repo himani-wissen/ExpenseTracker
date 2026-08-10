@@ -452,6 +452,116 @@ canvas { width: 100%; height: auto; }
   color: rgba(244,251,255,0.82);
 }
 
+.budget-section {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+.budget-form {
+  display: grid;
+  gap: 18px;
+}
+
+.budget-list {
+  display: grid;
+  gap: 14px;
+}
+
+.budget-empty {
+  padding: 24px;
+  border-radius: 18px;
+  border: 1px dashed rgba(111,255,233,0.18);
+  color: rgba(244,251,255,0.72);
+  text-align: center;
+  background: rgba(255,255,255,0.02);
+}
+
+.budget-item {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.budget-item:hover {
+  transform: translateY(-1px);
+  border-color: rgba(111,255,233,0.2);
+}
+
+.budget-item.over {
+  border-color: rgba(255,123,114,0.42);
+  background: rgba(255,123,114,0.08);
+}
+
+.budget-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.budget-category-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.budget-amount {
+  color: rgba(244,251,255,0.82);
+  font-size: 0.95rem;
+}
+
+.budget-progress {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.08);
+  overflow: hidden;
+}
+
+.budget-bar {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.4s ease, background 0.3s ease;
+}
+
+.budget-bar.ok {
+  background: linear-gradient(90deg, var(--mint), #3ddcbf);
+}
+
+.budget-bar.warn {
+  background: linear-gradient(90deg, #ffd57b, #ffb347);
+}
+
+.budget-bar.over {
+  background: linear-gradient(90deg, var(--coral), #ff5a4e);
+}
+
+.budget-item-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.budget-percent {
+  font-weight: 600;
+}
+
+.budget-item.over .budget-percent {
+  color: var(--coral);
+}
+
+.budget-remaining {
+  color: rgba(244,251,255,0.68);
+}
+
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 1fr; }
   .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

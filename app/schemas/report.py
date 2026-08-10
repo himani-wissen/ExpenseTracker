@@ -22,6 +22,7 @@ class ReportSummary(BaseModel):
     total_expenses: Decimal
     net_balance: Decimal
     category_breakdown: dict[str, Decimal]
+    budget_status: list[dict] | None = None
 
 
 class ReportScheduleRequest(BaseModel):

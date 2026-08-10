@@ -12,6 +12,7 @@ const state = {
   },
   categories: [],
   transactions: [],
+  budgets: [],
   search: '',
   categoryFilter: 'All',
   isExpense: true,
@@ -801,6 +802,110 @@ function setupReports() {
   if (scheduleBtn) scheduleBtn.addEventListener('click', scheduleReport);
 }
 
+function setBudgetCategoryOptions() {
+  const select = document.getElementById('budget-category');
+  if (!select) return;
+  const expenseCategories = state.categories.filter((category) => category.type === 'EXPENSE');
+  select.innerHTML = expenseCategories
+    .map((category) => `<option value="${category.uuid}">${category.name}</option>`)
+    .join('');
+  if (!select.options.length) {
+    select.innerHTML = '<option value="">No expense categories</option>';
+  }
+}
+
+async function loadBudgets() {
+  if (!getAuthToken()) {
+    state.budgets = [];
+    return;
+  }
+  try {
+    const response = await fetch('/budgets/status', {
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    });
+    if (!response.ok) {
+      throw new Error('Failed to load budgets.');
+    }
+    state.budgets = await response.json();
+  } catch (error) {
+    console.error(error);
+    state.budgets = [];
+  }
+}
+
+function renderBudgets() {
+  const list = document.getElementById('budget-list');
+  if (!list) return;
+
+  if (!state.budgets.length) {
+    list.innerHTML = '<div class="budget-empty">No budgets set yet. Choose a category and set a monthly limit above.</div>';
+    return;
+  }
+
+  list.innerHTML = state.budgets
+    .map((budget) => {
+      const spent = parseFloat(budget.spent) || 0;
+      const limit = parseFloat(budget.monthly_limit) || parseFloat(budget.limit) || 0;
+      const percent = limit > 0 ? Math.min((spent / limit) * 100, 100) : 0;
+      const over = budget.over_budget;
+      const barClass = over ? 'over' : percent >= 80 ? 'warn' : 'ok';
+      const label = over ? 'Over budget!' : `${percent.toFixed(0)}% used`;
+      return `
+        <div class="budget-item ${over ? 'over' : ''}">
+          <div class="budget-item-header">
+            <span class="budget-category-name">${budget.category_name}</span>
+            <span class="budget-amount">${formatCurrency(spent)} / ${formatCurrency(limit)}</span>
+          </div>
+          <div class="budget-progress">
+            <div class="budget-bar ${barClass}" style="width:${percent}%"></div>
+          </div>
+          <div class="budget-item-footer">
+            <span class="budget-percent">${label}</span>
+            <span class="budget-remaining">${formatCurrency(Math.max(limit - spent, 0))} left</span>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+async function saveBudget() {
+  const categorySelect = document.getElementById('budget-category');
+  const amountInput = document.getElementById('budget-amount');
+  if (!categorySelect || !amountInput) return;
+  const categoryUuid = categorySelect.value;
+  const limit = parseFloat(amountInput.value);
+  if (!categoryUuid || Number.isNaN(limit) || limit <= 0) {
+    alert('Please choose a category and enter a valid monthly limit.');
+    return;
+  }
+  try {
+    const response = await fetch('/budgets', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${getAuthToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ category_uuid: categoryUuid, monthly_limit: limit }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to save budget.');
+    }
+    amountInput.value = '';
+  } catch (error) {
+    alert(error.message || 'Failed to save budget.');
+    return;
+  }
+  await loadBudgets();
+  renderBudgets();
+}
+
+function setupBudgets() {
+  const saveBtn = document.getElementById('btn-budget-save');
+  if (saveBtn) saveBtn.addEventListener('click', saveBudget);
+}
+
 async function loginUser(email, password) {
   try {
     const response = await fetch('/auth/login', {
@@ -827,7 +932,10 @@ async function loginUser(email, password) {
     setCategoryInputs();
     setCategoryFilterOptions();
     renderCategoryManagement();
+    setBudgetCategoryOptions();
     await loadData();
+    await loadBudgets();
+    renderBudgets();
     refreshUI();
     return true;
   } catch (error) {
@@ -919,6 +1027,7 @@ async function initializeApp() {
   setupFilters();
   setupClear();
   setupReports();
+  setupBudgets();
 
   if (state.auth.token) {
     setPageVisible(true);
@@ -926,7 +1035,10 @@ async function initializeApp() {
     setCategoryInputs();
     setCategoryFilterOptions();
     renderCategoryManagement();
+    setBudgetCategoryOptions();
     await loadData();
+    await loadBudgets();
+    renderBudgets();
     refreshUI();
   } else {
     setPageVisible(false);

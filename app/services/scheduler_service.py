@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.logging import logger
 from app.db.session import SessionLocal
 from app.models.transaction import Transaction
+from app.services.budget_service import BudgetService
 from app.services.csv_service import generate_csv_report
 from app.services.email_service import send_email_with_attachment
 from app.services.report_service import build_report
@@ -47,6 +48,42 @@ class SchedulerService:
 
     def get_jobs(self):
         return self.scheduler.get_jobs()
+
+    def schedule_budget_alert_job(
+        self,
+        *,
+        cron_schedule: str = "0 9 * * *",
+    ):
+        """Schedule a recurring job that emails users whose budgets are exceeded.
+
+        Args:
+            cron_schedule: A 5-field cron expression (default: daily at 09:00).
+        """
+        trigger = CronTrigger.from_crontab(cron_schedule)
+
+        def _job() -> list[dict]:
+            try:
+                with SessionLocal() as db:
+                    alerts = BudgetService(db).send_budget_alerts()
+                sent = sum(1 for a in alerts if a.get("status") == "sent")
+                failed = sum(1 for a in alerts if a.get("status") == "failed")
+                logger.info(
+                    "budget_alert_job_completed",
+                    sent=sent,
+                    failed=failed,
+                )
+                return alerts
+            except Exception:
+                logger.exception("budget_alert_job_failed")
+                raise
+
+        return self.scheduler.add_job(
+            _job,
+            trigger=trigger,
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=3600,
+        )
 
     def schedule_report_job(
         self,

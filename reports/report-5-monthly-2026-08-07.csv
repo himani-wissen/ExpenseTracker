@@ -1,0 +1,10 @@
+metric,value
+period,monthly
+total_income,1000.00
+total_expenses,65.00
+net_balance,935.00
+
+category,total
+Entertainment,15.00
+Food,50.00
+Salary,1000.00

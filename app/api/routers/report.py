@@ -102,9 +102,9 @@ def schedule_report(
     current_user: User = Depends(get_current_user),
 ):
     """Schedule a recurring weekly/monthly report for the current user."""
-    from app.services.scheduler_service import SchedulerService
+    from app.main import scheduler_service
 
-    scheduler = SchedulerService()
+    scheduler = scheduler_service
     if not scheduler.running:
         scheduler.start()
 

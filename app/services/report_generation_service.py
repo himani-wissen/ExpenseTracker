@@ -11,6 +11,7 @@ from app.exceptions import InvalidCategoryException, InvalidDateRangeException
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.repositories.category_repository import CategoryRepository
+from app.services.budget_service import BudgetService
 from app.services.csv_service import generate_csv_report
 from app.services.email_service import send_email_with_attachment
 from app.services.report_service import build_report
@@ -93,6 +94,14 @@ class ReportGenerationService:
         )
         report["start_date"] = start
         report["end_date"] = end
+
+        # Include per-category budget status (month-to-date spending vs limit).
+        budget_status = BudgetService(self.db).get_budget_status(user)
+        report["budget_status"] = [
+            status.model_dump() if hasattr(status, "model_dump") else status
+            for status in budget_status
+        ]
+
         return report
 
     def generate_csv(

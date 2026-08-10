@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/expense_tracker"
 
     # --- Auth ---
-    SECRET_KEY: str = Field(default="development-secret-key", min_length=32)
+    SECRET_KEY: str = Field(default="development-secret-key-change-me-1234567890", min_length=32)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     JWT_LEEWAY_SECONDS: int = 30

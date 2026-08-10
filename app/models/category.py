@@ -12,8 +12,10 @@ from app.db.base_model import BaseModelMixin, TimestampMixin
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from app.models.budget import Budget
     from app.models.transaction import Transaction
     from app.models.user import User
+
 
 class Category(Base, BaseModelMixin, TimestampMixin):
     __tablename__ = "categories"
@@ -60,7 +62,12 @@ class Category(Base, BaseModelMixin, TimestampMixin):
         back_populates="category",
     )
 
+    budget: Mapped["Budget | None"] = relationship(
+        back_populates="category",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
     user: Mapped["User"] = relationship(
         back_populates="categories",
     )
-
