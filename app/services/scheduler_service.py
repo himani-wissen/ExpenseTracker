@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
+from uuid import uuid4
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -10,6 +11,7 @@ from app.core.config import settings
 from app.core.logging import logger
 from app.db.session import SessionLocal
 from app.models.transaction import Transaction
+from app.repositories.report_schedule_repository import ReportScheduleRepository
 from app.services.budget_service import BudgetService
 from app.services.csv_service import generate_csv_report
 from app.services.email_service import send_email_with_attachment
@@ -48,6 +50,16 @@ class SchedulerService:
 
     def get_jobs(self):
         return self.scheduler.get_jobs()
+
+    @staticmethod
+    def report_schedule_job_id(schedule_uuid: str) -> str:
+        return f"report-schedule-{schedule_uuid}"
+
+    def get_job(self, job_id: str):
+        return self.scheduler.get_job(job_id)
+
+    def remove_job(self, job_id: str) -> None:
+        self.scheduler.remove_job(job_id)
 
     def schedule_budget_alert_job(
         self,
@@ -92,6 +104,8 @@ class SchedulerService:
         recipients: list[str],
         user_id: int,
         period: str = "weekly",
+        job_id: str | None = None,
+        replace_existing: bool = False,
         smtp_host: str | None = None,
         smtp_port: int | None = None,
         sender: str | None = None,
@@ -156,10 +170,49 @@ class SchedulerService:
                 )
                 raise
 
+        resolved_job_id = job_id or f"report-{user_id}-{period}-{uuid4().hex[:8]}"
+
         return self.scheduler.add_job(
             _job,
+            id=resolved_job_id,
+            name=f"report:user={user_id}:period={period}",
             trigger=trigger,
+            replace_existing=replace_existing,
             max_instances=1,
             coalesce=True,
             misfire_grace_time=3600,
         )
+
+    def load_persisted_report_jobs(self) -> int:
+        """Load active report schedules from DB into APScheduler.
+
+        Returns:
+            Number of schedules successfully loaded.
+        """
+        loaded = 0
+
+        with SessionLocal() as db:
+            schedules = ReportScheduleRepository(db).get_all_active()
+
+        for schedule in schedules:
+            try:
+                self.schedule_report_job(
+                    cron_schedule=schedule.cron,
+                    recipients=schedule.recipients,
+                    user_id=schedule.user_id,
+                    period=schedule.period,
+                    output_dir=settings.REPORT_OUTPUT_DIR,
+                    job_id=self.report_schedule_job_id(str(schedule.uuid)),
+                    replace_existing=True,
+                )
+                loaded += 1
+            except ValueError as exc:
+                logger.warning(
+                    "persisted_report_job_invalid_cron",
+                    schedule_uuid=str(schedule.uuid),
+                    cron=schedule.cron,
+                    error=str(exc),
+                )
+
+        logger.info("persisted_report_jobs_loaded", count=loaded)
+        return loaded

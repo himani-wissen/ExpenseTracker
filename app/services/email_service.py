@@ -127,3 +127,37 @@ def send_email_with_attachment(
         raise EmailSendingException(
             f"Failed to send email via {smtp_host}:{smtp_port}. {exc}"
         ) from exc
+
+
+def check_smtp_connection(
+    *,
+    smtp_host: str | None = None,
+    smtp_port: int | None = None,
+    username: str | None = None,
+    password: str | None = None,
+    use_tls: bool | None = None,
+    use_ssl: bool | None = None,
+) -> None:
+    """Validate SMTP connectivity and authentication without sending an email."""
+    smtp_host = smtp_host or settings.SMTP_HOST
+    smtp_port = smtp_port or settings.SMTP_PORT
+    use_tls = settings.SMTP_USE_TLS if use_tls is None else use_tls
+    use_ssl = settings.SMTP_USE_SSL if use_ssl is None else use_ssl
+    username = username or settings.SMTP_USERNAME
+    password = password or settings.SMTP_PASSWORD
+
+    try:
+        smtp = _open_smtp_connection(
+            smtp_host,
+            smtp_port,
+            username,
+            password,
+            use_tls,
+            use_ssl,
+        )
+        with smtp:
+            smtp.noop()
+    except (smtplib.SMTPException, OSError) as exc:
+        raise EmailSendingException(
+            f"Failed to connect to SMTP server {smtp_host}:{smtp_port}. {exc}"
+        ) from exc

@@ -684,6 +684,13 @@ function getReportParams(period) {
   return params;
 }
 
+function parseRecipients(value) {
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
 async function viewReportSummary() {
   const period = document.getElementById('report-period').value;
   const params = getReportParams(period);
@@ -730,13 +737,13 @@ async function downloadReportCsv() {
 
 async function emailReport() {
   const period = document.getElementById('report-period').value;
-  const recipient = document.getElementById('report-recipient').value.trim();
-  if (!recipient) {
+  const recipients = parseRecipients(document.getElementById('report-recipient').value.trim());
+  if (!recipients.length) {
     setReportResult('Please enter a recipient email address.', true);
     return;
   }
   const params = getReportParams(period);
-  params.append('recipients', recipient);
+  recipients.forEach((recipient) => params.append('recipients', recipient));
   try {
     const response = await fetch(`/reports/summary/email?${params.toString()}`, {
       method: 'POST',
@@ -753,16 +760,21 @@ async function emailReport() {
 }
 
 async function scheduleReport() {
-  const recipients = document.getElementById('report-recipient').value.trim();
-  if (!recipients) {
+  const recipients = parseRecipients(document.getElementById('report-recipient').value.trim());
+  if (!recipients.length) {
     setReportResult('Please enter a recipient email address to schedule.', true);
     return;
   }
   const period = document.getElementById('report-period').value;
+  const cronInput = document.getElementById('report-cron');
+  const cron = cronInput ? cronInput.value.trim() : '';
   const body = {
     period,
-    recipients: [recipients],
+    recipients,
   };
+  if (cron) {
+    body.cron = cron;
+  }
   try {
     const response = await fetch('/reports/schedule', {
       method: 'POST',
@@ -777,8 +789,57 @@ async function scheduleReport() {
       throw new Error(typeof data.detail === 'string' ? data.detail : 'Failed to schedule report.');
     }
     setReportResult(`Report scheduled (job ${data.job_id}).`, false);
+    await loadScheduledReportJobs();
   } catch (error) {
     setReportResult(error.message, true);
+  }
+}
+
+async function checkSmtp() {
+  try {
+    const response = await fetch('/reports/smtp/check', {
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'SMTP check failed.');
+    }
+    setReportResult(`SMTP OK: ${data.host}:${data.port} (TLS=${data.use_tls}, SSL=${data.use_ssl})`, false);
+  } catch (error) {
+    setReportResult(error.message, true);
+  }
+}
+
+async function loadScheduledReportJobs() {
+  const list = document.getElementById('report-jobs-list');
+  if (!list) return;
+
+  try {
+    const response = await fetch('/reports/schedule/jobs', {
+      headers: { Authorization: `Bearer ${getAuthToken()}` },
+    });
+    const jobs = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof jobs.detail === 'string' ? jobs.detail : 'Failed to load scheduled jobs.');
+    }
+
+    if (!Array.isArray(jobs) || !jobs.length) {
+      list.textContent = 'No scheduled jobs yet.';
+      return;
+    }
+
+    list.innerHTML = jobs
+      .map((job) => `
+        <div class="report-job-item">
+          <strong>${job.period}</strong>
+          <span>ID: ${job.job_id}</span>
+          <span>Next run: ${job.next_run_time || 'N/A'}</span>
+          <span>${job.cron}</span>
+        </div>
+      `)
+      .join('');
+  } catch (error) {
+    list.textContent = error.message || 'Unable to load scheduled jobs.';
   }
 }
 
@@ -800,6 +861,10 @@ function setupReports() {
   if (emailBtn) emailBtn.addEventListener('click', emailReport);
   const scheduleBtn = document.getElementById('btn-report-schedule');
   if (scheduleBtn) scheduleBtn.addEventListener('click', scheduleReport);
+  const smtpCheckBtn = document.getElementById('btn-report-smtp-check');
+  if (smtpCheckBtn) smtpCheckBtn.addEventListener('click', checkSmtp);
+  const refreshJobsBtn = document.getElementById('btn-report-jobs-refresh');
+  if (refreshJobsBtn) refreshJobsBtn.addEventListener('click', loadScheduledReportJobs);
 }
 
 function setBudgetCategoryOptions() {
@@ -936,6 +1001,7 @@ async function loginUser(email, password) {
     await loadData();
     await loadBudgets();
     renderBudgets();
+    await loadScheduledReportJobs();
     refreshUI();
     return true;
   } catch (error) {
@@ -1016,6 +1082,8 @@ function setupLogout() {
     clearAuth();
     saveAuth();
     setPageVisible(false);
+    const jobList = document.getElementById('report-jobs-list');
+    if (jobList) jobList.textContent = 'No scheduled jobs yet.';
   });
 }
 
@@ -1039,6 +1107,7 @@ async function initializeApp() {
     await loadData();
     await loadBudgets();
     renderBudgets();
+    await loadScheduledReportJobs();
     refreshUI();
   } else {
     setPageVisible(false);

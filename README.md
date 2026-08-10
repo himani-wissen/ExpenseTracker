@@ -139,3 +139,43 @@ curl -X POST "http://localhost:8000/reports/schedule" \
 ```
 
 The APScheduler background job is started automatically when the FastAPI app starts (via the lifespan) and shut down cleanly on exit. Set `SCHEDULER_ENABLED=false` to disable it.
+
+## Demo-Day Email Checklist (Gmail or MailHog)
+
+To make sure a scheduled report email is visible during demo:
+
+1. Configure SMTP.
+2. Validate SMTP from UI using **Reports & Email -> Check SMTP**.
+3. Schedule a recurring job and confirm it appears in **Scheduled Jobs** with a `next_run_time`.
+
+### Gmail SMTP (real email delivery)
+
+Use these `.env` values:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USE_TLS=true
+SMTP_USE_SSL=false
+SMTP_USERNAME=your_gmail@gmail.com
+SMTP_PASSWORD=your_16_char_google_app_password
+SMTP_SENDER=your_gmail@gmail.com
+```
+
+Notes:
+- Use a Google **App Password** (not your normal login password).
+- 2-Step Verification must be enabled on the Google account.
+
+### Optional startup autoschedule for demo
+
+If you want the report job to be created automatically when the app boots:
+
+```env
+DEMO_REPORT_AUTOSCHEDULE_ENABLED=true
+DEMO_REPORT_USER_ID=1
+DEMO_REPORT_PERIOD=weekly
+DEMO_REPORT_CRON=*/5 * * * *
+DEMO_REPORT_RECIPIENTS=["your_gmail@gmail.com"]
+```
+
+For demo rehearsals, use a short cron like `*/5 * * * *` so email arrives quickly.

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from app.models.budget import Budget
     from app.models.category import Category
+    from app.models.report_schedule import ReportSchedule
     from app.models.transaction import Transaction
 
 
@@ -62,6 +63,11 @@ class User(Base, BaseModelMixin, TimestampMixin):
     )
 
     budgets: Mapped[list["Budget"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    report_schedules: Mapped[list["ReportSchedule"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
     )

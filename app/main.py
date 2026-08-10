@@ -37,6 +37,41 @@ async def lifespan(app: FastAPI):
         # Schedule the recurring over-budget alert job (daily) so it runs
         # automatically as part of the app lifecycle.
         scheduler_service.schedule_budget_alert_job()
+        scheduler_service.load_persisted_report_jobs()
+
+        if settings.DEMO_REPORT_AUTOSCHEDULE_ENABLED:
+            if (
+                settings.DEMO_REPORT_USER_ID
+                and settings.DEMO_REPORT_RECIPIENTS
+            ):
+                try:
+                    scheduler_service.schedule_report_job(
+                        cron_schedule=settings.DEMO_REPORT_CRON,
+                        recipients=settings.DEMO_REPORT_RECIPIENTS,
+                        user_id=settings.DEMO_REPORT_USER_ID,
+                        period=settings.DEMO_REPORT_PERIOD,
+                        output_dir=settings.REPORT_OUTPUT_DIR,
+                        job_id=f"demo-report-{settings.DEMO_REPORT_USER_ID}-{settings.DEMO_REPORT_PERIOD}",
+                    )
+                    logger.info(
+                        "demo_report_autoscheduled",
+                        user_id=settings.DEMO_REPORT_USER_ID,
+                        period=settings.DEMO_REPORT_PERIOD,
+                        cron=settings.DEMO_REPORT_CRON,
+                        recipients=settings.DEMO_REPORT_RECIPIENTS,
+                    )
+                except ValueError as exc:
+                    logger.warning(
+                        "demo_report_autoschedule_invalid_cron",
+                        cron=settings.DEMO_REPORT_CRON,
+                        error=str(exc),
+                    )
+            else:
+                logger.warning(
+                    "demo_report_autoschedule_skipped",
+                    reason="DEMO_REPORT_USER_ID or DEMO_REPORT_RECIPIENTS missing",
+                )
+
         logger.info("scheduler_started_from_lifespan")
     yield
     scheduler_service.shutdown()

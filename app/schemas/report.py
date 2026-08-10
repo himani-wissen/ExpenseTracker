@@ -5,7 +5,7 @@ from enum import Enum
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class ReportPeriod(str, Enum):
@@ -27,12 +27,29 @@ class ReportSummary(BaseModel):
 
 class ReportScheduleRequest(BaseModel):
     period: ReportPeriod = ReportPeriod.weekly
-    recipients: list[str] = Field(default_factory=list)
+    recipients: list[EmailStr] = Field(default_factory=list)
     cron: str | None = None
 
 
 class ReportScheduleResponse(BaseModel):
     job_id: str
+    schedule_uuid: UUID
     period: str
     cron: str
     recipients: list[str]
+
+
+class ScheduledReportJob(BaseModel):
+    job_id: str
+    schedule_uuid: UUID
+    period: str
+    cron: str
+    next_run_time: str | None = None
+
+
+class SMTPCheckResponse(BaseModel):
+    ok: bool
+    host: str
+    port: int
+    use_tls: bool
+    use_ssl: bool

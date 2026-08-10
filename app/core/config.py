@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     REPORT_DEFAULT_CRON: str = "0 8 * * mon"  # Mondays 08:00
     REPORT_MONTHLY_CRON: str = "0 8 1 * *"  # 1st of month 08:00
     REPORT_DEFAULT_EMAILS: list[str] = []
+    DEMO_REPORT_AUTOSCHEDULE_ENABLED: bool = False
+    DEMO_REPORT_USER_ID: int | None = None
+    DEMO_REPORT_PERIOD: str = "weekly"
+    DEMO_REPORT_CRON: str = "0 9 * * *"
+    DEMO_REPORT_RECIPIENTS: list[str] = []
 
     model_config = SettingsConfigDict(
         env_file=".env",

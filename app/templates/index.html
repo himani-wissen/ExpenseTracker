@@ -163,7 +163,7 @@
               <div class="field-row">
                 <label>
                   Recipient email(s)
-                  <input type="email" id="report-recipient" placeholder="you@example.com" />
+                  <input type="text" id="report-recipient" placeholder="you@example.com, team@example.com" />
                 </label>
                 <label>
                   Period
@@ -172,6 +172,12 @@
                     <option value="monthly" selected>Monthly</option>
                     <option value="custom">Custom</option>
                   </select>
+                </label>
+              </div>
+              <div class="field-row">
+                <label class="full-width">
+                  Cron schedule (optional)
+                  <input type="text" id="report-cron" placeholder="e.g. 0 8 * * mon or */5 * * * * for demo" />
                 </label>
               </div>
               <div class="field-row" id="report-custom-dates" style="display:none">
@@ -188,9 +194,15 @@
                 <button type="button" id="btn-report-summary" class="secondary">View Summary</button>
                 <button type="button" id="btn-report-csv" class="secondary">Download CSV</button>
                 <button type="button" id="btn-report-email" class="secondary">Email Report</button>
-                <button type="button" id="btn-report-schedule" class="secondary">Schedule Weekly</button>
+                <button type="button" id="btn-report-schedule" class="secondary">Schedule Report</button>
+                <button type="button" id="btn-report-smtp-check" class="ghost">Check SMTP</button>
+                <button type="button" id="btn-report-jobs-refresh" class="ghost">Refresh Jobs</button>
               </div>
               <div class="report-result" id="report-result"></div>
+              <div class="report-jobs">
+                <div class="report-jobs-title">Scheduled Jobs</div>
+                <div class="report-jobs-list" id="report-jobs-list">No scheduled jobs yet.</div>
+              </div>
             </div>
           </div>
 

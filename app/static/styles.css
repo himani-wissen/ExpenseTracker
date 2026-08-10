@@ -452,6 +452,41 @@ canvas { width: 100%; height: auto; }
   color: rgba(244,251,255,0.82);
 }
 
+.report-jobs {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.02);
+}
+
+.report-jobs-title {
+  font-weight: 600;
+  color: rgba(244,251,255,0.9);
+}
+
+.report-jobs-list {
+  display: grid;
+  gap: 10px;
+  color: rgba(244,251,255,0.8);
+  font-size: 0.92rem;
+}
+
+.report-job-item {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.03);
+}
+
+.report-job-item strong {
+  text-transform: capitalize;
+  color: var(--mint);
+}
+
 .budget-section {
   display: grid;
   gap: 18px;
